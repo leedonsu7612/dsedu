@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.ContentMapper">
+
+    <sql id="contentWhere">
+        <where>
+            <if test="cntType != null and cntType != ''">
+                AND C.CNT_TYPE = #{cntType}
+            </if>
+            <if test="useYn != null and useYn != ''">
+                AND C.USE_YN = #{useYn}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                C.CNT_CD LIKE '%' + #{keyword} + '%'
+                OR C.CNT_TITLE LIKE '%' + #{keyword} + '%'
+                OR C.SUMMARY LIKE '%' + #{keyword} + '%'
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectContentCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_CONTENT C
+        <include refid="contentWhere" />
+    </select>
+
+    <select id="selectContentPaged" parameterType="map" resultType="map">
+        SELECT
+        C.CNT_SEQ                           AS cntSeq,
+        C.CNT_CD                            AS cntCd,
+        C.CNT_TITLE                         AS cntTitle,
+        C.CNT_TYPE                          AS cntType,
+        C.SUMMARY                           AS summary,
+        C.CNT_BODY                          AS cntBody,
+        C.SORT_ORD                          AS sortOrd,
+        C.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), C.REG_DT, 120) AS regDt
+        FROM TB_CONTENT C
+        <include refid="contentWhere" />
+        ORDER BY C.SORT_ORD ASC, C.CNT_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+    <select id="selectContentDetail" parameterType="long" resultType="map">
+        SELECT
+        C.CNT_SEQ                           AS cntSeq,
+        C.CNT_CD                            AS cntCd,
+        C.CNT_TITLE                         AS cntTitle,
+        C.CNT_TYPE                          AS cntType,
+        C.SUMMARY                           AS summary,
+        C.CNT_BODY                          AS cntBody,
+        C.SORT_ORD                          AS sortOrd,
+        C.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), C.REG_DT, 120) AS regDt
+        FROM TB_CONTENT C
+        WHERE C.CNT_SEQ = #{cntSeq}
+    </select>
+
+    <insert id="insertContent" parameterType="map">
+        INSERT INTO TB_CONTENT (
+        CNT_CD, CNT_TITLE, CNT_TYPE, SUMMARY, CNT_BODY,
+        SORT_ORD, USE_YN, REG_ID, REG_DT
+        ) VALUES (
+        #{cntCd},
+        #{cntTitle},
+        #{cntType},
+        #{summary},
+        #{cntBody},
+        #{sortOrd},
+        #{useYn},
+        #{regId},
+        GETDATE()
+        )
+    </insert>
+
+    <update id="updateContent" parameterType="map">
+        UPDATE TB_CONTENT
+        SET CNT_CD    = #{cntCd},
+        CNT_TITLE = #{cntTitle},
+        CNT_TYPE  = #{cntType},
+        SUMMARY   = #{summary},
+        CNT_BODY  = #{cntBody},
+        SORT_ORD  = #{sortOrd},
+        USE_YN    = #{useYn},
+        UPD_ID    = #{updId},
+        UPD_DT    = GETDATE()
+        WHERE CNT_SEQ   = #{cntSeq}
+    </update>
+
+    <delete id="deleteContents" parameterType="list">
+        DELETE FROM TB_CONTENT
+        WHERE CNT_SEQ IN
+        <foreach collection="cntSeqList" item="seq" open="(" separator="," close=")">
+            #{seq}
+        </foreach>
+    </delete>
+    <select id="selectContentFiles" parameterType="long" resultType="map">
+        SELECT
+        F.FILE_SEQ                          AS fileSeq,
+        F.CNT_SEQ                           AS cntSeq,
+        F.ORG_FILE_NM                       AS orgFileNm,
+        F.STORED_FILE_NM                    AS storedFileNm,
+        F.FILE_PATH                         AS filePath,
+        F.FILE_SIZE                         AS fileSize,
+        F.CONTENT_TYPE                      AS contentType,
+        CONVERT(VARCHAR(19), F.REG_DT, 120) AS regDt
+        FROM TB_CONTENT_FILE F
+        WHERE F.CNT_SEQ = #{cntSeq}
+        AND F.DEL_YN = 'N'
+        ORDER BY F.FILE_SEQ DESC
+    </select>
+
+    <select id="selectContentFileBySeq" parameterType="long" resultType="map">
+        SELECT
+        F.FILE_SEQ       AS fileSeq,
+        F.CNT_SEQ        AS cntSeq,
+        F.ORG_FILE_NM    AS orgFileNm,
+        F.STORED_FILE_NM AS storedFileNm,
+        F.FILE_PATH      AS filePath,
+        F.FILE_SIZE      AS fileSize,
+        F.CONTENT_TYPE   AS contentType,
+        F.DEL_YN         AS delYn
+        FROM TB_CONTENT_FILE F
+        WHERE F.FILE_SEQ = #{fileSeq}
+    </select>
+
+    <insert id="insertContentFile" parameterType="map">
+        INSERT INTO TB_CONTENT_FILE (
+        CNT_SEQ, ORG_FILE_NM, STORED_FILE_NM, FILE_PATH,
+        FILE_SIZE, CONTENT_TYPE, DEL_YN, REG_ID, REG_DT
+        ) VALUES (
+        #{cntSeq},
+        #{orgFileNm},
+        #{storedFileNm},
+        #{filePath},
+        #{fileSize},
+        #{contentType},
+        'N',
+        #{regId},
+        GETDATE()
+        )
+    </insert>
+
+    <update id="softDeleteContentFile" parameterType="long">
+        UPDATE TB_CONTENT_FILE
+        SET DEL_YN = 'Y'
+        WHERE FILE_SEQ = #{fileSeq}
+    </update>
+</mapper>

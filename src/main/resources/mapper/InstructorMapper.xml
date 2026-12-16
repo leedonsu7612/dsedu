@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dsedu.mapper.InstructorMapper">
+
+    <select id="selectInstructorList" resultType="map">
+        SELECT
+               I.instructor_id  AS instructorId
+             , I.instructor_nm  AS instructorNm
+             , I.phone_no       AS phoneNo
+             , I.email          AS email
+             , I.specialty_cd   AS specialtyCd
+             , I.specialty_nm   AS specialtyNm
+             , I.bio            AS bio
+             , I.use_yn         AS useYn
+             , CONVERT(VARCHAR(10), I.reg_dt, 120) AS regDt
+          FROM dbo.TB_INSTRUCTOR I
+         WHERE 1 = 1
+        <if test="specialtyCd != null and specialtyCd != ''">
+           AND I.specialty_cd = #{specialtyCd}
+        </if>
+        <if test="keyword != null and keyword != ''">
+           AND (
+                   I.instructor_nm LIKE '%' + #{keyword} + '%'
+                OR ISNULL(I.specialty_nm, '') LIKE '%' + #{keyword} + '%'
+                OR ISNULL(I.email, '') LIKE '%' + #{keyword} + '%'
+               )
+        </if>
+         ORDER BY I.instructor_id DESC
+    </select>
+
+    <insert id="insertInstructor" parameterType="map">
+        INSERT INTO dbo.TB_INSTRUCTOR (
+               instructor_nm
+             , phone_no
+             , email
+             , specialty_cd
+             , specialty_nm
+             , bio
+             , use_yn
+             , reg_dt
+             , reg_user_id
+        ) VALUES (
+               #{instructorNm, jdbcType=VARCHAR}
+             , #{phoneNo, jdbcType=VARCHAR}
+             , #{email, jdbcType=VARCHAR}
+             , #{specialtyCd, jdbcType=VARCHAR}
+             , #{specialtyNm, jdbcType=VARCHAR}
+             , #{bio, jdbcType=VARCHAR}
+             , #{useYn, jdbcType=CHAR}
+             , GETDATE()
+             , #{regUserId, jdbcType=VARCHAR}
+        )
+    </insert>
+
+</mapper>

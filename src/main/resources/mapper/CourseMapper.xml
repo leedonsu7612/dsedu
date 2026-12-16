@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dsedu.mapper.CourseMapper">
+    <select id="selectCategoryEnrollStats" resultType="map">
+        SELECT ISNULL(CD.DTL_NM, C.CATEGORY_CD) AS categoryNm,
+               COUNT(E.ENROLL_ID) AS compCnt
+          FROM TB_COURSE C
+          LEFT JOIN TB_CODE_DTL CD ON CD.GRP_CD = 'EDU_CAT' AND CD.DTL_CD = C.CATEGORY_CD
+          LEFT JOIN TB_ENROLL E ON C.COURSE_ID = E.COURSE_ID AND E.STATUS_CD = 'COMP'
+         WHERE C.USE_YN = 'Y'
+         GROUP BY C.CATEGORY_CD, CD.DTL_NM
+         ORDER BY compCnt DESC
+    </select>
+
+    <select id="selectMonthlyCompStats" resultType="map">
+        SELECT FORMAT(E.COMP_DT, 'yyyy-MM') AS ym,
+               COUNT(*) AS cnt
+          FROM TB_ENROLL E
+         WHERE E.STATUS_CD = 'COMP'
+           AND E.COMP_DT IS NOT NULL
+         GROUP BY FORMAT(E.COMP_DT, 'yyyy-MM')
+         ORDER BY ym ASC
+    </select>
+
+    <select id="selectUserEnrollList" parameterType="string" resultType="EnrollVO">
+        SELECT E.ENROLL_ID, E.COURSE_ID, E.USER_ID, U.USER_NM,
+               C.CATEGORY_CD, ISNULL(CD.DTL_NM, C.CATEGORY_CD) AS CATEGORY_NM,
+               C.COURSE_NM, C.INSTRUCTOR, C.EDU_HOURS, C.START_DT, C.END_DT,
+               E.PROGRESS_RATE, E.STATUS_CD,
+               ISNULL(ST.DTL_NM, E.STATUS_CD) AS STATUS_NM,
+               E.CERT_NO,
+               CONVERT(VARCHAR(10), E.COMP_DT, 23) AS COMP_DT_STR
+          FROM TB_ENROLL E
+         INNER JOIN TB_COURSE C ON E.COURSE_ID = C.COURSE_ID
+         INNER JOIN TB_USER U ON E.USER_ID = U.USER_ID
+          LEFT JOIN TB_CODE_DTL CD ON CD.GRP_CD = 'EDU_CAT' AND CD.DTL_CD = C.CATEGORY_CD
+          LEFT JOIN TB_CODE_DTL ST ON ST.GRP_CD = 'ENROLL_ST' AND ST.DTL_CD = E.STATUS_CD
+         WHERE E.USER_ID = #{userId}
+         ORDER BY E.ENROLL_ID DESC
+    </select>
+
+    <update id="updateCompleteStatus" parameterType="int">
+        UPDATE TB_ENROLL
+           SET PROGRESS_RATE = 100,
+               STATUS_CD = 'COMP',
+               COMP_DT = GETDATE(),
+               CERT_NO = ISNULL(
+                   CERT_NO,
+                   'DSEDU-' + CONVERT(VARCHAR(4), GETDATE(), 112) + '-' +
+                   RIGHT('0000' + CAST(ENROLL_ID AS VARCHAR(10)), 4)
+               )
+         WHERE ENROLL_ID = #{enrollId}
+    </update>
+
+    <select id="selectCertificateInfo" resultType="EnrollVO">
+        SELECT E.ENROLL_ID, E.COURSE_ID, E.USER_ID, U.USER_NM,
+               C.COURSE_NM, C.INSTRUCTOR, C.EDU_HOURS, C.START_DT, C.END_DT,
+               E.STATUS_CD, E.CERT_NO,
+               FORMAT(E.COMP_DT, 'yyyy년 MM월 dd일') AS COMP_DT_STR
+          FROM TB_ENROLL E
+         INNER JOIN TB_COURSE C ON E.COURSE_ID = C.COURSE_ID
+         INNER JOIN TB_USER U ON E.USER_ID = U.USER_ID
+         WHERE E.ENROLL_ID = #{enrollId}
+           AND E.USER_ID = #{userId}
+    </select>
+
+
+    <delete id="deleteEnrollment">
+        DELETE FROM dbo.TB_ENROLL
+        WHERE enroll_id = #{enrollId}
+        AND user_id   = #{userId}
+    </delete>
+
+    <select id="selectCourseDetail" parameterType="string" resultType="map">
+        SELECT
+        C.course_id    AS courseId
+        , C.category_cd  AS categoryCd
+        , C.category_nm  AS categoryNm
+        , C.course_nm    AS courseNm
+        , C.edu_period   AS eduPeriod
+        , C.capacity     AS capacity
+        , C.enroll_cnt   AS enrollCnt
+        , C.use_yn       AS useYn
+        FROM dbo.TB_COURSE C
+        WHERE C.course_id = #{courseId}
+    </select>
+
+    <select id="countEnrollment" resultType="int">
+        SELECT COUNT(1)
+        FROM dbo.TB_ENROLL
+        WHERE course_id = #{courseId}
+        AND user_id   = #{userId}
+    </select>
+    <insert id="insertEnrollment" parameterType="java.util.HashMap">
+        INSERT INTO dbo.TB_CLASS_ENROLL (
+        ENROLL_SEQ,
+        COURSE_SEQ,
+        USER_ID,
+        CLASS_TYPE,
+        EDU_PLACE,
+        PROGRESS_RATE,
+        COMPLETE_YN,
+        ENROLL_STAT,
+        REG_DT
+        ) VALUES (
+        (SELECT
+        'E' + RIGHT('0000' + CAST(
+        ISNULL(MAX(
+        CASE
+        WHEN ENROLL_SEQ LIKE 'E[0-9][0-9][0-9]%'
+        THEN TRY_CAST(SUBSTRING(ENROLL_SEQ, 2, 4) AS INT)
+        ELSE 0
+        END
+        ), 0) + 1 AS VARCHAR(10)
+        ), 4) as ENROLL_SEQ
+        from TB_CLASS_ENROLL),
+        (select ISNULL(MAX(COURSE_SEQ), 0) + 1 from TB_CLASS_ENROLL),
+        #{userId},
+        CASE WHEN UPPER(LTRIM(RTRIM(ISNULL(#{classType}, 'ONLINE')))) = 'OFFLINE' THEN 'OFFLINE' ELSE 'ONLINE' END,
+        CASE
+        WHEN UPPER(LTRIM(RTRIM(ISNULL(#{classType}, 'ONLINE')))) = 'OFFLINE'
+        AND NULLIF(LTRIM(RTRIM(#{eduPlace})), '') IS NOT NULL
+        THEN LTRIM(RTRIM(#{eduPlace}))
+        ELSE NULL
+        END,
+        0,
+        'N',
+        'APPLIED',
+        GETDATE()
+        )
+    </insert>
+    <update id="incrementEnrollCnt">
+        UPDATE dbo.TB_COURSE
+        SET enroll_cnt = ISNULL(enroll_cnt, 0) + 1
+        WHERE course_id = #{courseId}
+    </update>
+
+    <select id="selectCourseList" resultType="map">
+        SELECT
+        C.course_id    AS courseId
+        , C.category_cd  AS categoryCd
+        , C.category_nm  AS categoryNm
+        , C.course_nm    AS courseNm
+        , C.edu_period   AS eduPeriod
+        , C.enroll_cnt   AS enrollCnt
+        , C.capacity     AS capacity
+        FROM dbo.TB_COURSE C
+        WHERE ISNULL(C.use_yn, 'Y') = 'Y'
+        <if test="categoryCd != null and categoryCd != ''">
+            AND C.category_cd = #{categoryCd}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND C.course_nm LIKE '%' + #{keyword} + '%'
+        </if>
+        ORDER BY C.course_id ASC
+    </select>
+
+    <select id="selectCertificateByEnrollId" resultType="java.util.HashMap">
+        SELECT
+        CAST(E.ENROLL_SEQ AS VARCHAR(50))           AS "enrollId",
+        C.COURSE_NM                                 AS "courseNm",
+        E.CLASS_TYPE                                AS "classType",
+        E.EDU_PLACE                                 AS "eduPlace",
+        CONVERT(VARCHAR(10), C.START_DT, 120)
+        + ' ~ '
+        + CONVERT(VARCHAR(10), C.END_DT, 120)
+        AS "eduPeriod",
+        ISNULL(E.PROGRESS_RATE, 0)                  AS "progressRate",
+        E.COMPLETE_YN                               AS "completeYn",
+        CONVERT(VARCHAR(10), E.COMPLETE_DT, 120)    AS "completeDt"
+        FROM TB_CLASS_ENROLL E
+        INNER JOIN TB_COURSE C
+        ON E.COURSE_SEQ = C.COURSE_SEQ
+        WHERE CAST(E.ENROLL_SEQ AS VARCHAR(50)) = #{enrollId}
+        AND E.USER_ID = #{userId}
+        AND E.COMPLETE_YN = 'Y'
+    </select>
+
+
+
+</mapper>

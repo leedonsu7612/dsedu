@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dsedu.mapper.CodeMapper">
+    <select id="selectCodeGroups" resultType="CodeGrpVO">
+        SELECT GRP_CD, GRP_NM, USE_YN
+          FROM TB_CODE_GRP
+         ORDER BY GRP_CD ASC
+    </select>
+
+    <select id="selectCodeDetails" parameterType="string" resultType="CodeDtlVO">
+        SELECT GRP_CD, DTL_CD, DTL_NM, SORT_ORDR, USE_YN
+          FROM TB_CODE_DTL
+         WHERE GRP_CD = #{grpCd}
+         ORDER BY SORT_ORDR ASC, DTL_CD ASC
+    </select>
+
+    <update id="mergeCodeDetail" parameterType="CodeDtlVO">
+        MERGE INTO TB_CODE_DTL AS T
+        USING (SELECT #{grpCd} AS GRP_CD, #{dtlCd} AS DTL_CD) AS S
+           ON (T.GRP_CD = S.GRP_CD AND T.DTL_CD = S.DTL_CD)
+        WHEN MATCHED THEN
+            UPDATE SET DTL_NM = #{dtlNm}, SORT_ORDR = #{sortOrdr}, USE_YN = #{useYn}
+        WHEN NOT MATCHED THEN
+            INSERT (GRP_CD, DTL_CD, DTL_NM, SORT_ORDR, USE_YN)
+            VALUES (#{grpCd}, #{dtlCd}, #{dtlNm}, ISNULL(#{sortOrdr}, 1), ISNULL(#{useYn}, 'Y'));
+    </update>
+</mapper>

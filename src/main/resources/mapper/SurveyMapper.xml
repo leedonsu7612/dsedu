@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.SurveyMapper">
+
+    <sql id="surveyWhere">
+        WHERE 1 = 1
+        <if test="surveyNm != null and surveyNm != ''">
+            AND S.SURVEY_NM LIKE '%' + #{surveyNm, jdbcType=NVARCHAR} + '%'
+        </if>
+        <if test="targetCd != null and targetCd != ''">
+            AND S.TARGET_CD = #{targetCd, jdbcType=VARCHAR}
+        </if>
+        <if test="useYn != null and useYn != ''">
+            AND S.USE_YN = #{useYn, jdbcType=VARCHAR}
+        </if>
+    </sql>
+
+    <select id="selectSurveyCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_SURVEY S
+        <include refid="surveyWhere" />
+    </select>
+
+    <select id="selectSurveyPaged" parameterType="map" resultType="map">
+        SELECT
+        S.SURVEY_SEQ                        AS surveySeq,
+        S.SURVEY_NM                         AS surveyNm,
+        S.TARGET_CD                         AS targetCd,
+        S.SURVEY_DESC                       AS surveyDesc,
+        CONVERT(VARCHAR(10), S.START_DT, 23) AS startDt,
+        CONVERT(VARCHAR(10), S.END_DT, 23)   AS endDt,
+        S.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), S.REG_DT, 120) AS regDt,
+        (SELECT COUNT(1) FROM TB_SURVEY_QUESTION Q WHERE Q.SURVEY_SEQ = S.SURVEY_SEQ) AS questionCnt,
+        (SELECT COUNT(1) FROM TB_SURVEY_RESPONSE R WHERE R.SURVEY_SEQ = S.SURVEY_SEQ) AS responseCnt
+        FROM TB_SURVEY S
+        <include refid="surveyWhere" />
+        ORDER BY S.SURVEY_SEQ DESC
+        OFFSET #{offset} ROWS
+        FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+    <insert id="insertSurvey" parameterType="map">
+        INSERT INTO TB_SURVEY (
+        SURVEY_NM,
+        TARGET_CD,
+        SURVEY_DESC,
+        START_DT,
+        END_DT,
+        USE_YN,
+        REG_ID,
+        REG_DT
+        ) VALUES (
+        #{surveyNm, jdbcType=NVARCHAR},
+        #{targetCd, jdbcType=VARCHAR},
+        #{surveyDesc, jdbcType=NVARCHAR},
+        CONVERT(DATE, NULLIF(#{startDt, jdbcType=VARCHAR}, ''), 23),
+        CONVERT(DATE, NULLIF(#{endDt, jdbcType=VARCHAR}, ''), 23),
+        #{useYn, jdbcType=VARCHAR},
+        #{regId, jdbcType=VARCHAR},
+        GETDATE()
+        )
+    </insert>
+
+    <update id="updateSurvey" parameterType="map">
+        UPDATE TB_SURVEY
+        SET SURVEY_NM   = #{surveyNm, jdbcType=NVARCHAR},
+        TARGET_CD   = #{targetCd, jdbcType=VARCHAR},
+        SURVEY_DESC = #{surveyDesc, jdbcType=NVARCHAR},
+        START_DT    = CONVERT(DATE, NULLIF(#{startDt, jdbcType=VARCHAR}, ''), 23),
+        END_DT      = CONVERT(DATE, NULLIF(#{endDt, jdbcType=VARCHAR}, ''), 23),
+        USE_YN      = #{useYn, jdbcType=VARCHAR},
+        UPD_ID      = #{updId, jdbcType=VARCHAR},
+        UPD_DT      = GETDATE()
+        WHERE SURVEY_SEQ  = #{surveySeq}
+    </update>
+
+    <delete id="deleteSurvey">
+        DELETE FROM TB_SURVEY
+        WHERE SURVEY_SEQ = #{surveySeq}
+    </delete>
+
+    <select id="selectSurveyQuestions" parameterType="long" resultType="map">
+        SELECT
+        QUESTION_SEQ  AS questionSeq,
+        SURVEY_SEQ    AS surveySeq,
+        SORT_ORD      AS sortOrd,
+        QUESTION_TYPE AS questionType,
+        QUESTION_TEXT AS questionText,
+        REQUIRED_YN   AS requiredYn
+        FROM TB_SURVEY_QUESTION
+        WHERE SURVEY_SEQ = #{surveySeq}
+        ORDER BY SORT_ORD ASC, QUESTION_SEQ ASC
+    </select>
+
+    <insert id="insertSurveyQuestion" parameterType="map">
+        INSERT INTO TB_SURVEY_QUESTION (
+        SURVEY_SEQ,
+        SORT_ORD,
+        QUESTION_TYPE,
+        QUESTION_TEXT,
+        REQUIRED_YN,
+        REG_DT
+        ) VALUES (
+        #{surveySeq},
+        #{sortOrd, jdbcType=INTEGER},
+        #{questionType, jdbcType=VARCHAR},
+        #{questionText, jdbcType=NVARCHAR},
+        #{requiredYn, jdbcType=VARCHAR},
+        GETDATE()
+        )
+    </insert>
+
+    <delete id="deleteSurveyQuestionsBySurveySeq">
+        DELETE FROM TB_SURVEY_QUESTION
+        WHERE SURVEY_SEQ = #{surveySeq}
+    </delete>
+
+</mapper>

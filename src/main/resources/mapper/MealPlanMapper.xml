@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.MealPlanMapper">
+
+    <sql id="mealWhere">
+        WHERE 1 = 1
+        <if test="startDt != null and startDt != ''">
+            AND M.MEAL_DT &gt;= CONVERT(DATE, #{startDt, jdbcType=VARCHAR}, 23)
+        </if>
+        <if test="endDt != null and endDt != ''">
+            AND M.MEAL_DT &lt;= CONVERT(DATE, #{endDt, jdbcType=VARCHAR}, 23)
+        </if>
+        <if test="mealType != null and mealType != ''">
+            AND M.MEAL_TYPE = #{mealType, jdbcType=VARCHAR}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+            M.MEAL_TITLE LIKE '%' + #{keyword, jdbcType=NVARCHAR} + '%'
+            OR M.MENU_ITEMS LIKE '%' + #{keyword, jdbcType=NVARCHAR} + '%'
+            )
+        </if>
+        <if test="useYn != null and useYn != ''">
+            AND M.USE_YN = #{useYn, jdbcType=VARCHAR}
+        </if>
+    </sql>
+
+    <select id="selectMealPlanCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_MEAL_PLAN M
+        <include refid="mealWhere" />
+    </select>
+
+    <select id="selectMealPlanPaged" parameterType="map" resultType="map">
+        SELECT
+        M.MEAL_SEQ                          AS mealSeq,
+        CONVERT(VARCHAR(10), M.MEAL_DT, 23) AS mealDt,
+        M.MEAL_TYPE                         AS mealType,
+        M.MEAL_TITLE                        AS mealTitle,
+        M.MENU_ITEMS                        AS menuItems,
+        M.KCAL                              AS kcal,
+        M.ALLERGY_INFO                      AS allergyInfo,
+        M.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), M.REG_DT, 120) AS regDt
+        FROM TB_MEAL_PLAN M
+        <include refid="mealWhere" />
+        ORDER BY M.MEAL_DT DESC,
+        CASE M.MEAL_TYPE
+        WHEN 'BREAKFAST' THEN 1
+        WHEN 'LUNCH'     THEN 2
+        WHEN 'DINNER'    THEN 3
+        WHEN 'SNACK'     THEN 4
+        ELSE 5
+        END ASC,
+        M.MEAL_SEQ DESC
+        OFFSET #{offset} ROWS
+        FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+    <insert id="insertMealPlan" parameterType="map">
+        INSERT INTO TB_MEAL_PLAN (
+        MEAL_DT,
+        MEAL_TYPE,
+        MEAL_TITLE,
+        MENU_ITEMS,
+        KCAL,
+        ALLERGY_INFO,
+        USE_YN,
+        REG_ID,
+        REG_DT
+        ) VALUES (
+        CONVERT(DATE, #{mealDt, jdbcType=VARCHAR}, 23),
+        #{mealType, jdbcType=VARCHAR},
+        #{mealTitle, jdbcType=NVARCHAR},
+        #{menuItems, jdbcType=NVARCHAR},
+        #{kcal, jdbcType=INTEGER},
+        #{allergyInfo, jdbcType=NVARCHAR},
+        #{useYn, jdbcType=VARCHAR},
+        #{regId, jdbcType=VARCHAR},
+        GETDATE()
+        )
+    </insert>
+
+    <update id="updateMealPlan" parameterType="map">
+        UPDATE TB_MEAL_PLAN
+        SET MEAL_DT      = CONVERT(DATE, #{mealDt, jdbcType=VARCHAR}, 23),
+        MEAL_TYPE    = #{mealType, jdbcType=VARCHAR},
+        MEAL_TITLE   = #{mealTitle, jdbcType=NVARCHAR},
+        MENU_ITEMS   = #{menuItems, jdbcType=NVARCHAR},
+        KCAL         = #{kcal, jdbcType=INTEGER},
+        ALLERGY_INFO = #{allergyInfo, jdbcType=NVARCHAR},
+        USE_YN       = #{useYn, jdbcType=VARCHAR},
+        UPD_ID       = #{updId, jdbcType=VARCHAR},
+        UPD_DT       = GETDATE()
+        WHERE MEAL_SEQ     = #{mealSeq}
+    </update>
+
+    <delete id="deleteMealPlans">
+        DELETE FROM TB_MEAL_PLAN
+        WHERE MEAL_SEQ IN
+        <foreach collection="mealSeqList" item="seq" open="(" separator="," close=")">
+            #{seq}
+        </foreach>
+    </delete>
+
+    <select id="selectMealPlanDetail" parameterType="long" resultType="map">
+        SELECT
+        M.MEAL_SEQ                           AS mealSeq,
+        CONVERT(VARCHAR(10), M.MEAL_DT, 23)  AS mealDt,
+        M.MEAL_TYPE                          AS mealType,
+        M.MEAL_TITLE                         AS mealTitle,
+        M.MENU_ITEMS                         AS menuItems,
+        M.KCAL                               AS kcal,
+        M.ALLERGY_INFO                       AS allergyInfo,
+        M.USE_YN                             AS useYn,
+        CONVERT(VARCHAR(19), M.REG_DT, 120)  AS regDt
+        FROM TB_MEAL_PLAN M
+        WHERE M.MEAL_SEQ = #{mealSeq}
+    </select>
+
+    <select id="selectMealPlanAll" parameterType="map" resultType="map">
+        SELECT
+        M.MEAL_SEQ                           AS mealSeq,
+        CONVERT(VARCHAR(10), M.MEAL_DT, 23)  AS mealDt,
+        M.MEAL_TYPE                          AS mealType,
+        M.MEAL_TITLE                         AS mealTitle,
+        M.MENU_ITEMS                         AS menuItems,
+        M.KCAL                               AS kcal,
+        M.ALLERGY_INFO                       AS allergyInfo,
+        M.USE_YN                             AS useYn,
+        CONVERT(VARCHAR(19), M.REG_DT, 120)  AS regDt
+        FROM TB_MEAL_PLAN M
+        <include refid="mealWhere" />
+        ORDER BY M.MEAL_DT DESC,
+        CASE M.MEAL_TYPE
+        WHEN 'BREAKFAST' THEN 1
+        WHEN 'LUNCH'     THEN 2
+        WHEN 'DINNER'    THEN 3
+        WHEN 'SNACK'     THEN 4
+        ELSE 5
+        END ASC,
+        M.MEAL_SEQ DESC
+    </select>
+
+</mapper>

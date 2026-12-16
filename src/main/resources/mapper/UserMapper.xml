@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dsedu.mapper.UserMapper">
+
+    <select id="selectUserById" parameterType="string" resultType="UserVO">
+        SELECT USER_ID, USER_PW, USER_NM, EMAIL_ENC, PHONE_ENC,
+        ZIP_CODE, ADDR, ADDR_DTL AS ADDR_DTL_ENC,
+        ROLE_CD, SNS_TYPE, SNS_ID, USE_YN,
+        FORMAT(REG_DT, 'yyyy-MM-dd HH:mm') AS REG_DT_STR
+        FROM TB_USER
+        WHERE USER_ID = #{userId}
+    </select>
+
+    <select id="selectUserList" parameterType="UserVO" resultType="UserVO">
+        SELECT USER_ID, USER_NM, EMAIL_ENC, PHONE_ENC,
+        ZIP_CODE, ADDR, ADDR_DTL AS ADDR_DTL_ENC,
+        ROLE_CD, SNS_TYPE, USE_YN,
+        FORMAT(REG_DT, 'yyyy-MM-dd HH:mm') AS REG_DT_STR
+        FROM TB_USER
+        <where>
+            <if test="searchRole != null and searchRole != ''">
+                AND ROLE_CD = #{searchRole}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (USER_ID LIKE '%' + #{keyword} + '%'
+                OR USER_NM LIKE '%' + #{keyword} + '%')
+            </if>
+        </where>
+        ORDER BY REG_DT DESC
+    </select>
+
+    <insert id="insertUser" parameterType="UserVO">
+        INSERT INTO TB_USER (
+        USER_ID, USER_PW, USER_NM, EMAIL_ENC, PHONE_ENC,
+        ZIP_CODE, ADDR, ADDR_DTL,
+        ROLE_CD, SNS_TYPE, SNS_ID, USE_YN, REG_DT
+        ) VALUES (
+        #{userId}, #{userPw}, #{userNm}, #{emailEnc}, #{phoneEnc},
+        #{zipCode}, #{addr}, #{addrDtlEnc},
+        ISNULL(#{roleCd}, 'USER'), ISNULL(#{snsType}, 'LOCAL'), #{snsId},
+        ISNULL(#{useYn}, 'Y'), GETDATE()
+        )
+    </insert>
+
+    <update id="updateUser" parameterType="UserVO">
+        UPDATE TB_USER
+        SET USER_NM   = #{userNm},
+        EMAIL_ENC = #{emailEnc},
+        PHONE_ENC = #{phoneEnc},
+        ZIP_CODE  = #{zipCode},
+        ADDR      = #{addr},
+        ADDR_DTL  = #{addrDtlEnc},
+        ROLE_CD   = #{roleCd},
+        USE_YN    = #{useYn}
+        <if test="userPw != null and userPw != ''">
+            , USER_PW = #{userPw}
+        </if>
+        WHERE USER_ID = #{userId}
+    </update>
+
+    <delete id="deleteUser" parameterType="string">
+        DELETE FROM TB_USER
+        WHERE USER_ID = #{userId}
+    </delete>
+
+</mapper>

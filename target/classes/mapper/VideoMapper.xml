@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.VideoMapper">
+
+    <sql id="videoWhere">
+        <where>
+            <if test="vidType != null and vidType != ''">
+                AND V.VID_TYPE = #{vidType}
+            </if>
+            <if test="useYn != null and useYn != ''">
+                AND V.USE_YN = #{useYn}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                V.VID_CD LIKE '%' + #{keyword} + '%'
+                OR V.VID_TITLE LIKE '%' + #{keyword} + '%'
+                OR V.VID_DESC LIKE '%' + #{keyword} + '%'
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectVideoCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_VIDEO V
+        <include refid="videoWhere" />
+    </select>
+
+    <select id="selectVideoPaged" parameterType="map" resultType="map">
+        SELECT
+        V.VID_SEQ                           AS vidSeq,
+        V.VID_CD                            AS vidCd,
+        V.VID_TITLE                         AS vidTitle,
+        V.VID_TYPE                          AS vidType,
+        V.VIDEO_URL                         AS videoUrl,
+        V.THUMB_URL                         AS thumbUrl,
+        V.DURATION_SEC                      AS durationSec,
+        V.VID_DESC                          AS vidDesc,
+        V.SORT_ORD                          AS sortOrd,
+        V.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), V.REG_DT, 120) AS regDt
+        FROM TB_VIDEO V
+        <include refid="videoWhere" />
+        ORDER BY V.SORT_ORD ASC, V.VID_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+    <select id="selectVideoDetail" parameterType="long" resultType="map">
+        SELECT
+        V.VID_SEQ                           AS vidSeq,
+        V.VID_CD                            AS vidCd,
+        V.VID_TITLE                         AS vidTitle,
+        V.VID_TYPE                          AS vidType,
+        V.VIDEO_URL                         AS videoUrl,
+        V.THUMB_URL                         AS thumbUrl,
+        V.DURATION_SEC                      AS durationSec,
+        V.VID_DESC                          AS vidDesc,
+        V.SORT_ORD                          AS sortOrd,
+        V.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), V.REG_DT, 120) AS regDt
+        FROM TB_VIDEO V
+        WHERE V.VID_SEQ = #{vidSeq}
+    </select>
+
+    <insert id="insertVideo" parameterType="map">
+        INSERT INTO TB_VIDEO (
+        VID_CD, VID_TITLE, VID_TYPE, VIDEO_URL, THUMB_URL,
+        DURATION_SEC, VID_DESC, SORT_ORD, USE_YN, REG_ID, REG_DT
+        ) VALUES (
+        #{vidCd},
+        #{vidTitle},
+        #{vidType},
+        #{videoUrl},
+        #{thumbUrl},
+        #{durationSec},
+        #{vidDesc},
+        #{sortOrd},
+        #{useYn},
+        #{regId},
+        GETDATE()
+        )
+    </insert>
+
+    <update id="updateVideo" parameterType="map">
+        UPDATE TB_VIDEO
+        SET VID_CD       = #{vidCd},
+        VID_TITLE    = #{vidTitle},
+        VID_TYPE     = #{vidType},
+        VIDEO_URL    = #{videoUrl},
+        THUMB_URL    = #{thumbUrl},
+        DURATION_SEC = #{durationSec},
+        VID_DESC     = #{vidDesc},
+        SORT_ORD     = #{sortOrd},
+        USE_YN       = #{useYn},
+        UPD_ID       = #{updId},
+        UPD_DT       = GETDATE()
+        WHERE VID_SEQ      = #{vidSeq}
+    </update>
+
+    <delete id="deleteVideos" parameterType="list">
+        DELETE FROM TB_VIDEO
+        WHERE VID_SEQ IN
+        <foreach collection="vidSeqList" item="seq" open="(" separator="," close=")">
+            #{seq}
+        </foreach>
+    </delete>
+
+    <sql id="activeVideoWhere">
+        <where>
+            AND V.USE_YN = 'Y'
+            <if test="vidType != null and vidType != ''">
+                AND V.VID_TYPE = #{vidType}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                V.VID_CD LIKE '%' + #{keyword} + '%'
+                OR V.VID_TITLE LIKE '%' + #{keyword} + '%'
+                OR V.VID_DESC LIKE '%' + #{keyword} + '%'
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectActiveVideoCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_VIDEO V
+        <include refid="activeVideoWhere" />
+    </select>
+
+    <select id="selectActiveVideoPaged" parameterType="map" resultType="map">
+        SELECT
+        V.VID_SEQ                           AS vidSeq,
+        V.VID_CD                            AS vidCd,
+        V.VID_TITLE                         AS vidTitle,
+        V.VID_TYPE                          AS vidType,
+        V.VIDEO_URL                         AS videoUrl,
+        V.THUMB_URL                         AS thumbUrl,
+        V.DURATION_SEC                      AS durationSec,
+        V.VID_DESC                          AS vidDesc,
+        V.SORT_ORD                          AS sortOrd,
+        V.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), V.REG_DT, 120) AS regDt
+        FROM TB_VIDEO V
+        <include refid="activeVideoWhere" />
+        ORDER BY V.SORT_ORD ASC, V.VID_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+    </select>
+    <select id="selectVideoProgress" parameterType="map" resultType="map">
+        SELECT
+        P.PROG_ID_SEQ                           AS progIdSeq,
+        P.USER_ID                               AS userId,
+        P.VID_SEQ                               AS vidSeq,
+        P.LAST_POS_SEC                          AS lastPosSec,
+        P.DURATION_SEC                          AS durationSec,
+        P.PROGRESS_RATE                         AS progressRate,
+        P.COMPLETED_YN                          AS completedYn,
+        CONVERT(VARCHAR(19), P.COMPLETED_DT, 120) AS completedDt,
+        CONVERT(VARCHAR(19), P.LAST_WATCH_DT, 120) AS lastWatchDt
+        FROM TB_VIDEO_PROGRESS P
+        WHERE P.USER_ID = #{userId}
+        AND P.VID_SEQ = #{vidSeq}
+    </select>
+
+    <update id="upsertVideoProgress" parameterType="map">
+        MERGE INTO TB_VIDEO_PROGRESS AS T
+        USING (
+        SELECT
+        #{userId}       AS USER_ID,
+        #{vidSeq}       AS VID_SEQ,
+        #{lastPosSec}   AS LAST_POS_SEC,
+        #{durationSec}  AS DURATION_SEC,
+        #{progressRate} AS PROGRESS_RATE,
+        #{completedYn}  AS COMPLETED_YN
+        ) AS S
+        ON (T.USER_ID = S.USER_ID AND T.VID_SEQ = S.VID_SEQ)
+        WHEN MATCHED THEN
+        UPDATE SET
+        T.LAST_POS_SEC  = S.LAST_POS_SEC,
+        T.DURATION_SEC  = CASE WHEN S.DURATION_SEC &gt; 0 THEN S.DURATION_SEC ELSE T.DURATION_SEC END,
+        T.PROGRESS_RATE = CASE WHEN S.PROGRESS_RATE &gt; T.PROGRESS_RATE THEN S.PROGRESS_RATE ELSE S.PROGRESS_RATE END,
+        T.COMPLETED_YN  = CASE WHEN T.COMPLETED_YN = 'Y' OR S.COMPLETED_YN = 'Y' THEN 'Y' ELSE 'N' END,
+        T.COMPLETED_DT  = CASE
+        WHEN T.COMPLETED_YN = 'Y' THEN T.COMPLETED_DT
+        WHEN S.COMPLETED_YN = 'Y' THEN GETDATE()
+        ELSE NULL
+        END,
+        T.LAST_WATCH_DT = GETDATE()
+        WHEN NOT MATCHED THEN
+        INSERT (
+        USER_ID, VID_SEQ, LAST_POS_SEC, DURATION_SEC,
+        PROGRESS_RATE, COMPLETED_YN, COMPLETED_DT, LAST_WATCH_DT, REG_DT
+        ) VALUES (
+        S.USER_ID,
+        S.VID_SEQ,
+        S.LAST_POS_SEC,
+        S.DURATION_SEC,
+        S.PROGRESS_RATE,
+        S.COMPLETED_YN,
+        CASE WHEN S.COMPLETED_YN = 'Y' THEN GETDATE() ELSE NULL END,
+        GETDATE(),
+        GETDATE()
+        );
+    </update>
+</mapper>

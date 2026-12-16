@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.mapper.LogHistMapper">
+
+    <sql id="logHistWhere">
+        <where>
+            <if test="startDt != null and startDt != ''">
+                AND LOG_DT &gt;= CONVERT(DATETIME, CONCAT(#{startDt, jdbcType=VARCHAR}, ' 00:00:00'))
+            </if>
+            <if test="endDt != null and endDt != ''">
+                AND LOG_DT &lt;= CONVERT(DATETIME, CONCAT(#{endDt, jdbcType=VARCHAR}, ' 23:59:59'))
+            </if>
+            <if test="userId != null and userId != ''">
+                AND USER_ID LIKE CONCAT('%', #{userId, jdbcType=VARCHAR}, '%')
+            </if>
+            <if test="ipAddr != null and ipAddr != ''">
+                AND IP_ADDR LIKE CONCAT('%', #{ipAddr, jdbcType=VARCHAR}, '%')
+            </if>
+            <if test="reqUrl != null and reqUrl != ''">
+                AND REQ_URL LIKE CONCAT('%', #{reqUrl, jdbcType=VARCHAR}, '%')
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectLogHistCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_ACCESS_LOG_HIST
+        <include refid="logHistWhere" />
+    </select>
+
+    <select id="selectLogHistList" parameterType="map" resultType="map">
+        SELECT
+        LOG_SEQ   AS "logSeq"
+        , USER_ID   AS "userId"
+        , USER_NM   AS "userNm"
+        , IP_ADDR   AS "ipAddr"
+        , REQ_URL   AS "reqUrl"
+        , HTTP_MTHD AS "httpMthd"
+        , CONVERT(VARCHAR(19), LOG_DT, 120) AS "logDt"
+        FROM TB_ACCESS_LOG_HIST
+        <include refid="logHistWhere" />
+        ORDER BY LOG_DT DESC, LOG_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+</mapper>

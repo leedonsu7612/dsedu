@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.AccessLogMapper">
+
+    <sql id="logHistWhere">
+        WHERE 1 = 1
+        <if test="startDt != null and startDt != ''">
+            AND REG_DT &gt;= CONVERT(DATETIME, #{startDt} + ' 00:00:00', 120)
+        </if>
+        <if test="endDt != null and endDt != ''">
+            AND REG_DT &lt;= CONVERT(DATETIME, #{endDt} + ' 23:59:59', 120)
+        </if>
+        <if test="userId != null and userId != ''">
+            AND USER_ID LIKE '%' + #{userId} + '%'
+        </if>
+        <if test="ipAddr != null and ipAddr != ''">
+            AND CLIENT_IP LIKE '%' + #{ipAddr} + '%'
+        </if>
+        <if test="reqUrl != null and reqUrl != ''">
+            AND REQ_URI LIKE '%' + #{reqUrl} + '%'
+        </if>
+    </sql>
+
+    <select id="selectAccessLogList" parameterType="map" resultType="map">
+        SELECT TOP 500
+        LOG_SEQ        AS logSeq,
+        USER_ID        AS userId,
+        USER_NM        AS userNm,
+        ROLE_CD        AS roleCd,
+        MENU_ID        AS menuId,
+        REQ_URL       AS reqUri,
+        HTTP_METHOD    AS httpMethod,
+        CLIENT_IP      AS clientIp,
+        STATUS_CD      AS statusCd,
+        ELAPSED_MS     AS elapsedMs,
+        ERROR_YN       AS errorYn,
+        CONVERT(VARCHAR(19), REG_DT, 120) AS regDt
+        FROM TB_ACCESS_LOG_HIST
+        WHERE 1 = 1
+        <if test="startDate != null and startDate != ''">
+            AND REG_DT &gt;= CONVERT(DATETIME, #{startDate} + ' 00:00:00', 120)
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND REG_DT &lt;= CONVERT(DATETIME, #{endDate} + ' 23:59:59', 120)
+        </if>
+        <if test="userId != null and userId != ''">
+            AND USER_ID LIKE '%' + #{userId} + '%'
+        </if>
+        <if test="roleCd != null and roleCd != ''">
+            AND ROLE_CD = #{roleCd}
+        </if>
+        <if test="reqUri != null and reqUri != ''">
+            AND REQ_URI LIKE '%' + #{reqUri} + '%'
+        </if>
+        <if test="errorYn != null and errorYn != ''">
+            AND ERROR_YN = #{errorYn}
+        </if>
+        ORDER BY REG_DT DESC, LOG_SEQ DESC
+    </select>
+
+    <insert id="insertAccessLogHist" parameterType="map">
+        INSERT INTO TB_ACCESS_LOG_HIST (
+        USER_ID,
+        USER_NM,
+        ROLE_CD,
+        MENU_ID,
+        REQ_URL,
+        HTTP_METHOD,
+        CLIENT_IP,
+        STATUS_CD,
+        ELAPSED_MS,
+        ERROR_YN,
+        REG_DT
+        ) VALUES (
+        #{userId, jdbcType=VARCHAR},
+        #{userNm, jdbcType=NVARCHAR},
+        #{roleCd, jdbcType=VARCHAR},
+        #{menuId, jdbcType=VARCHAR},
+        #{reqUri, jdbcType=VARCHAR},
+        #{httpMethod, jdbcType=VARCHAR},
+        #{clientIp, jdbcType=VARCHAR},
+        #{statusCd, jdbcType=INTEGER},
+        #{elapsedMs, jdbcType=BIGINT},
+        #{errorYn, jdbcType=VARCHAR},
+        GETDATE()
+        )
+    </insert>
+
+    <select id="selectAccessLogHistList" parameterType="map" resultType="map">
+        SELECT TOP 500
+        LOG_SEQ                               AS logSeq,
+        USER_ID                               AS userId,
+        USER_NM                               AS userNm,
+        ROLE_CD                               AS roleCd,
+        REQ_URL                               AS reqUri,
+        HTTP_METHOD                           AS httpMethod,
+        CLIENT_IP                             AS clientIp,
+        STATUS_CD                             AS statusCd,
+        ELAPSED_MS                            AS elapsedMs,
+        ERROR_YN                              AS errorYn,
+        CONVERT(VARCHAR(19), REG_DT, 120)     AS regDt
+        FROM TB_ACCESS_LOG_HIST
+        WHERE 1 = 1
+        <if test="startDt != null and startDt != ''">
+            AND REG_DT &gt;= CONVERT(DATETIME, #{startDt} + ' 00:00:00', 120)
+        </if>
+        <if test="endDt != null and endDt != ''">
+            AND REG_DT &lt;= CONVERT(DATETIME, #{endDt} + ' 23:59:59', 120)
+        </if>
+        <if test="userId != null and userId != ''">
+            AND USER_ID LIKE '%' + #{userId} + '%'
+        </if>
+        <if test="roleCd != null and roleCd != ''">
+            AND ROLE_CD = #{roleCd}
+        </if>
+        <if test="reqUri != null and reqUri != ''">
+            AND REQ_URI LIKE '%' + #{reqUri} + '%'
+        </if>
+        <if test="errorYn != null and errorYn != ''">
+            AND ERROR_YN = #{errorYn}
+        </if>
+        ORDER BY REG_DT DESC, LOG_SEQ DESC
+    </select>
+
+    <select id="selectAccessLogHistCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_ACCESS_LOG_HIST
+        <include refid="logHistWhere" />
+    </select>
+
+    <select id="selectAccessLogHistPaged" parameterType="map" resultType="map">
+        SELECT
+        LOG_SEQ                            AS logSeq,
+        USER_ID                            AS userId,
+        USER_NM                            AS userNm,
+        CLIENT_IP                          AS clientIp,
+        REQ_URL                            AS reqUrl,
+        HTTP_METHOD                        AS httpMethod,
+        CONVERT(VARCHAR(19), REG_DT, 120)  AS regDt
+        FROM TB_ACCESS_LOG_HIST
+        <include refid="logHistWhere" />
+        ORDER BY REG_DT DESC, LOG_SEQ DESC
+        OFFSET #{offset} ROWS
+        FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+</mapper>

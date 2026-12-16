@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.CourseEnrollMapper">
+
+    <select id="selectCourseList" resultType="map">
+        SELECT
+        C.course_id    AS courseId
+        , C.category_cd  AS categoryCd
+        , C.category_nm  AS categoryNm
+        , C.course_nm    AS courseNm
+        , C.edu_period   AS eduPeriod
+        , C.capacity     AS capacity
+        , C.enroll_cnt   AS enrollCnt
+        FROM dbo.TB_COURSE C
+        WHERE C.use_yn = 'Y'
+        <if test="categoryCd != null and categoryCd != ''">
+            AND C.category_cd = #{categoryCd}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND C.course_nm LIKE N'%' + #{keyword} + N'%'
+        </if>
+        ORDER BY C.course_id ASC
+    </select>
+
+    <select id="selectCourseById" parameterType="string" resultType="map">
+        SELECT
+        course_id    AS courseId
+        , course_nm    AS courseNm
+        , capacity     AS capacity
+        , enroll_cnt   AS enrollCnt
+        , use_yn       AS useYn
+        FROM dbo.TB_COURSE
+        WHERE course_id = #{courseId}
+    </select>
+
+    <select id="countEnrollment" resultType="int">
+        SELECT COUNT(1)
+        FROM dbo.TB_ENROLL
+        WHERE user_id = #{userId}
+        AND course_id = #{courseId}
+    </select>
+
+    <insert id="insertEnrollment" parameterType="map">
+        INSERT INTO dbo.TB_ENROLL (
+        user_id
+        , course_id
+        , enroll_dt
+        , progress_rate
+        ) VALUES (
+        #{userId, jdbcType=VARCHAR}
+        , #{courseId, jdbcType=INTEGER}
+        , GETDATE()
+        , 0
+        )
+    </insert>
+
+    <update id="incrementEnrollCnt" parameterType="string">
+        UPDATE dbo.TB_COURSE
+        SET enroll_cnt = enroll_cnt + 1
+        WHERE course_id = #{courseId}
+        AND use_yn = 'Y'
+        AND enroll_cnt &lt; capacity
+    </update>
+
+    <select id="countOpenCourses" parameterType="java.util.HashMap" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_COURSE C
+        WHERE C.USE_YN = 'Y'
+        <if test="courseNm != null and courseNm != ''">
+            AND C.COURSE_NM LIKE '%' + #{courseNm} + '%'
+        </if>
+        <if test="classType != null and classType != ''">
+            AND C.CLASS_TYPE = #{classType}
+        </if>
+    </select>
+
+    <select id="selectOpenCourses" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+        SELECT
+        C.COURSE_SEQ AS "courseSeq",
+        C.COURSE_NM  AS "courseNm",
+        C.CLASS_TYPE AS "classType",
+        C.EDU_PLACE  AS "eduPlace",
+        C.MAX_CNT    AS "maxCnt"
+        FROM TB_COURSE C
+        WHERE C.USE_YN = 'Y'
+        <if test="courseNm != null and courseNm != ''">
+            AND C.COURSE_NM LIKE '%' + #{courseNm} + '%'
+        </if>
+        <if test="classType != null and classType != ''">
+            AND C.CLASS_TYPE = #{classType}
+        </if>
+        ORDER BY C.COURSE_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{rows} ROWS ONLY
+    </select>
+
+    <select id="countMyEnroll" parameterType="java.util.HashMap" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_CLASS_ENROLL E
+        WHERE E.USER_ID = #{userId}
+    </select>
+
+    <select id="selectMyEnroll" parameterType="java.util.HashMap" resultType="java.util.HashMap">
+        SELECT
+        E.ENROLL_SEQ  AS "enrollSeq",
+        E.COURSE_SEQ  AS "courseSeq",
+        C.COURSE_NM   AS "courseNm",
+        E.CLASS_TYPE  AS "classType",
+        E.EDU_PLACE   AS "eduPlace",
+        E.ENROLL_STAT AS "enrollStat",
+        CONVERT(VARCHAR(19), E.REG_DT, 120) AS "regDt"
+        FROM TB_CLASS_ENROLL E
+        INNER JOIN TB_COURSE C
+        ON E.COURSE_SEQ = C.COURSE_SEQ
+        WHERE E.USER_ID = #{userId}
+        ORDER BY E.ENROLL_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{rows} ROWS ONLY
+    </select>
+
+    <select id="countDuplicateEnroll" parameterType="java.util.HashMap" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_CLASS_ENROLL
+        WHERE COURSE_SEQ = #{courseSeq}
+        AND USER_ID = #{userId}
+        AND ENROLL_STAT = 'APPLIED'
+    </select>
+
+    <insert id="insertEnroll" parameterType="java.util.HashMap">
+        INSERT INTO TB_CLASS_ENROLL (
+        COURSE_SEQ,
+        USER_ID,
+        CLASS_TYPE,
+        EDU_PLACE,
+        ENROLL_STAT,
+        REG_DT
+        ) VALUES (
+        #{courseSeq},
+        #{userId},
+        #{classType},
+        #{eduPlace},
+        'APPLIED',
+        GETDATE()
+        )
+    </insert>
+
+    <update id="cancelEnroll" parameterType="java.util.HashMap">
+        UPDATE TB_CLASS_ENROLL
+        SET
+        ENROLL_STAT = 'CANCELLED',
+        UPD_DT      = GETDATE()
+        WHERE ENROLL_SEQ = #{enrollSeq}
+        AND USER_ID = #{userId}
+        AND ENROLL_STAT = 'APPLIED'
+    </update>
+
+
+</mapper>

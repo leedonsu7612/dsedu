@@ -1,0 +1,106 @@
+-- 1. DB & Login (sa 계정으로 실행)
+CREATE DATABASE dsedu;
+GO
+USE dsedu;
+GO
+CREATE LOGIN dsedu WITH PASSWORD = 'NewStrong!Password123', CHECK_POLICY = OFF;
+CREATE USER dsedu FOR LOGIN dsedu;
+ALTER ROLE db_owner ADD MEMBER dsedu;
+GO
+
+-- 2. 사용자 테이블
+CREATE TABLE TB_USER (
+    USER_ID       VARCHAR(50) PRIMARY KEY,
+    USER_PW       VARCHAR(512) NULL,
+    USER_NM       NVARCHAR(50) NOT NULL,
+    EMAIL_ENC     VARCHAR(512) NULL,
+    PHONE_ENC     VARCHAR(512) NULL,
+    ROLE_CD       VARCHAR(20) NOT NULL,
+    SNS_TYPE      VARCHAR(20) DEFAULT 'LOCAL',
+    SNS_ID        VARCHAR(100) NULL,
+    USE_YN        CHAR(1) DEFAULT 'Y',
+    REG_DT        DATETIME DEFAULT GETDATE()
+);
+
+-- 3. 공통코드 마스터 & 디테일
+CREATE TABLE TB_CODE_GRP (
+    GRP_CD        VARCHAR(30) PRIMARY KEY,
+    GRP_NM        NVARCHAR(100) NOT NULL,
+    USE_YN        CHAR(1) DEFAULT 'Y',
+    REG_DT        DATETIME DEFAULT GETDATE()
+);
+
+CREATE TABLE TB_CODE_DTL (
+    GRP_CD        VARCHAR(30) NOT NULL,
+    DTL_CD        VARCHAR(30) NOT NULL,
+    DTL_NM        NVARCHAR(100) NOT NULL,
+    SORT_ORDR     INT DEFAULT 1,
+    USE_YN        CHAR(1) DEFAULT 'Y',
+    PRIMARY KEY (GRP_CD, DTL_CD),
+    FOREIGN KEY (GRP_CD) REFERENCES TB_CODE_GRP(GRP_CD)
+);
+
+-- 4. 메뉴 관리 및 권한별 메뉴 매핑
+CREATE TABLE TB_MENU (
+    MENU_ID       VARCHAR(20) PRIMARY KEY,
+    UP_MENU_ID    VARCHAR(20) NULL,
+    MENU_NM       NVARCHAR(100) NOT NULL,
+    MENU_URL      VARCHAR(200) NOT NULL,
+    MENU_TYPE     VARCHAR(10) NOT NULL,
+    SORT_ORDR     INT DEFAULT 1,
+    USE_YN        CHAR(1) DEFAULT 'Y'
+);
+
+CREATE TABLE TB_ROLE_MENU (
+    ROLE_CD       VARCHAR(20) NOT NULL,
+    MENU_ID       VARCHAR(20) NOT NULL,
+    READ_YN       CHAR(1) DEFAULT 'Y',
+    WRITE_YN      CHAR(1) DEFAULT 'N',
+    PRIMARY KEY (ROLE_CD, MENU_ID)
+);
+
+-- 5. 교육과정 및 수강/수료 내역
+CREATE TABLE TB_COURSE (
+    COURSE_ID     INT IDENTITY(1,1) PRIMARY KEY,
+    CATEGORY_CD   VARCHAR(30) NOT NULL,
+    COURSE_NM     NVARCHAR(200) NOT NULL,
+    INSTRUCTOR    NVARCHAR(50) NOT NULL,
+    EDU_HOURS     INT NOT NULL,
+    START_DT      VARCHAR(10) NOT NULL,
+    END_DT        VARCHAR(10) NOT NULL,
+    USE_YN        CHAR(1) DEFAULT 'Y'
+);
+
+CREATE TABLE TB_ENROLL (
+    ENROLL_ID     INT IDENTITY(1,1) PRIMARY KEY,
+    COURSE_ID     INT NOT NULL,
+    USER_ID       VARCHAR(50) NOT NULL,
+    PROGRESS_RATE INT DEFAULT 0,
+    STATUS_CD     VARCHAR(20) DEFAULT 'ING',
+    CERT_NO       VARCHAR(50) NULL,
+    COMP_DT       DATETIME NULL,
+    FOREIGN KEY (COURSE_ID) REFERENCES TB_COURSE(COURSE_ID),
+    FOREIGN KEY (USER_ID) REFERENCES TB_USER(USER_ID)
+);
+
+-- 기초 데이터
+INSERT INTO TB_CODE_GRP (GRP_CD, GRP_NM) VALUES ('ROLE_CD', N'사용자권한'), ('EDU_CAT', N'교육카테고리'), ('ENROLL_ST', N'수강상태');
+INSERT INTO TB_CODE_DTL VALUES ('ROLE_CD', 'ADMIN', N'관리자', 1, 'Y'), ('ROLE_CD', 'USER', N'일반사용자', 2, 'Y');
+INSERT INTO TB_CODE_DTL VALUES ('EDU_CAT', 'DEV', N'SW개발', 1, 'Y'), ('EDU_CAT', 'SEC', N'정보보안', 2, 'Y'), ('EDU_CAT', 'AI', N'인공지능', 3, 'Y');
+INSERT INTO TB_CODE_DTL VALUES ('ENROLL_ST', 'ING', N'수강중', 1, 'Y'), ('ENROLL_ST', 'COMP', N'수료완료', 2, 'Y');
+
+INSERT INTO TB_MENU VALUES 
+('M100', NULL, N'관리자 대시보드', '/admin/dashboard', 'ADMIN', 1, 'Y'),
+('M200', NULL, N'메뉴 및 권한관리', '/admin/menuMng', 'ADMIN', 2, 'Y'),
+('M300', NULL, N'공통코드 관리', '/admin/codeMng', 'ADMIN', 3, 'Y'),
+('U100', NULL, N'교육과정 및 수강신청', '/user/main', 'USER', 1, 'Y');
+
+INSERT INTO TB_ROLE_MENU VALUES 
+('ADMIN', 'M100', 'Y', 'Y'), ('ADMIN', 'M200', 'Y', 'Y'), ('ADMIN', 'M300', 'Y', 'Y'), ('ADMIN', 'U100', 'Y', 'Y'),
+('USER', 'U100', 'Y', 'Y');
+
+-- 샘플 교육과정 데이터
+INSERT INTO TB_COURSE (CATEGORY_CD, COURSE_NM, INSTRUCTOR, EDU_HOURS, START_DT, END_DT) VALUES
+('DEV', N'Spring Boot & MyBatis 실무 완성', N'김개발', 24, '2026-11-01', '2026-11-30'),
+('SEC', N'엔터프라이즈 웹 보안 및 암호화 적용', N'이보안', 16, '2026-11-10', '2026-11-25'),
+('AI', N'생성형 AI 활용 업무 자동화', N'박인공', 12, '2026-12-01', '2026-12-15');

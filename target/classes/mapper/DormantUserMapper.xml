@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.DormantUserMapper">
+
+    <sql id="dormantWhere">
+        WHERE 1 = 1
+        <if test="accountStat != null and accountStat != ''">
+            AND U.ACCOUNT_STAT = #{accountStat, jdbcType=VARCHAR}
+        </if>
+        <if test="userId != null and userId != ''">
+            AND U.USER_ID LIKE '%' + #{userId, jdbcType=VARCHAR} + '%'
+        </if>
+        <if test="userNm != null and userNm != ''">
+            AND U.USER_NM LIKE '%' + #{userNm, jdbcType=NVARCHAR} + '%'
+        </if>
+        <if test="inactiveDays != null">
+            AND DATEDIFF(DAY, COALESCE(U.LAST_LOGIN_DT, U.REG_DT), GETDATE()) &gt;= #{inactiveDays, jdbcType=INTEGER}
+        </if>
+    </sql>
+
+    <select id="selectDormantUserCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_USER U
+        <include refid="dormantWhere" />
+    </select>
+
+    <select id="selectDormantUserPaged" parameterType="map" resultType="map">
+        SELECT
+        U.USER_ID                                         AS userId,
+        U.USER_NM                                         AS userNm,
+        U.ROLE_CD                                         AS roleCd,
+        COALESCE(U.ACCOUNT_STAT, 'ACTIVE')                AS accountStat,
+        DATEDIFF(DAY, COALESCE(U.LAST_LOGIN_DT, U.REG_DT), GETDATE()) AS inactiveDays,
+        CONVERT(VARCHAR(19), U.LAST_LOGIN_DT, 120)        AS lastLoginDt,
+        CONVERT(VARCHAR(19), U.DORMANT_DT, 120)           AS dormantDt,
+        U.USE_YN                                          AS useYn
+        FROM TB_USER U
+        <include refid="dormantWhere" />
+        ORDER BY inactiveDays DESC, U.USER_ID ASC
+        OFFSET #{offset} ROWS
+        FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+    <update id="updateDormantAccountStatus" parameterType="map">
+        UPDATE TB_USER
+        SET ACCOUNT_STAT = #{accountStat, jdbcType=VARCHAR},
+        USE_YN       = #{useYn, jdbcType=VARCHAR},
+        DORMANT_DT   = CASE WHEN #{accountStat, jdbcType=VARCHAR} = 'DORMANT' THEN GETDATE() ELSE NULL END,
+        UPD_ID       = #{updId, jdbcType=VARCHAR},
+        UPD_DT       = GETDATE()
+        WHERE USER_ID IN
+        <foreach collection="userIds" item="id" open="(" separator="," close=")">
+            #{id, jdbcType=VARCHAR}
+        </foreach>
+    </update>
+
+    <!-- DormantUserMapper.xml 에 추가 -->
+    <update id="batchMarkDormantAccounts" parameterType="map">
+        UPDATE TB_USER
+        SET ACCOUNT_STAT = 'DORMANT',
+        USE_YN       = 'N',
+        DORMANT_DT   = GETDATE(),
+        UPD_ID       = #{updId, jdbcType=VARCHAR},
+        UPD_DT       = GETDATE()
+        WHERE COALESCE(ACCOUNT_STAT, 'ACTIVE') = 'ACTIVE'
+        AND COALESCE(USE_YN, 'Y') = 'Y'
+        AND COALESCE(ROLE_CD, 'USER') &lt;&gt; 'ADMIN'
+        AND DATEDIFF(DAY, COALESCE(LAST_LOGIN_DT, REG_DT), GETDATE()) &gt;= #{inactiveDays, jdbcType=INTEGER}
+    </update>
+
+
+
+</mapper>

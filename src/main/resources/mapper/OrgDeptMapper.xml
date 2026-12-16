@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.OrgDeptMapper">
+
+    <!-- 조직도 목록 조회 (검색어 매칭 부서 + 상위 부서 포함하여 트리 구조 유지) -->
+    <select id="selectOrgDeptList" resultType="java.util.HashMap">
+        WITH MatchedDept AS (
+        SELECT
+        D.DEPT_SEQ,
+        D.DEPT_CD,
+        D.DEPT_NM,
+        D.PARENT_DEPT_CD,
+        D.DEPT_LEVEL,
+        D.SORT_NO,
+        D.LEADER_NM,
+        D.USE_YN,
+        CONVERT(VARCHAR(19), D.REG_DT, 120) AS REG_DT,
+        CONVERT(VARCHAR(19), D.UPD_DT, 120) AS UPD_DT
+        FROM TB_ORG_DEPT D
+        WHERE 1 = 1
+        <if test="useYn != null and useYn != ''">
+            AND D.USE_YN = #{useYn}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+            D.DEPT_NM LIKE '%' + #{keyword} + '%'
+            OR D.DEPT_CD LIKE '%' + #{keyword} + '%'
+            OR D.LEADER_NM LIKE '%' + #{keyword} + '%'
+            )
+        </if>
+        ),
+        Ancestors AS (
+        SELECT
+        P.DEPT_SEQ,
+        P.DEPT_CD,
+        P.DEPT_NM,
+        P.PARENT_DEPT_CD,
+        P.DEPT_LEVEL,
+        P.SORT_NO,
+        P.LEADER_NM,
+        P.USE_YN,
+        CONVERT(VARCHAR(19), P.REG_DT, 120) AS REG_DT,
+        CONVERT(VARCHAR(19), P.UPD_DT, 120) AS UPD_DT
+        FROM TB_ORG_DEPT P
+        INNER JOIN MatchedDept M
+        ON P.DEPT_CD = M.PARENT_DEPT_CD
+        UNION ALL
+        SELECT
+        GP.DEPT_SEQ,
+        GP.DEPT_CD,
+        GP.DEPT_NM,
+        GP.PARENT_DEPT_CD,
+        GP.DEPT_LEVEL,
+        GP.SORT_NO,
+        GP.LEADER_NM,
+        GP.USE_YN,
+        CONVERT(VARCHAR(19), GP.REG_DT, 120) AS REG_DT,
+        CONVERT(VARCHAR(19), GP.UPD_DT, 120) AS UPD_DT
+        FROM TB_ORG_DEPT GP
+        INNER JOIN Ancestors A
+        ON GP.DEPT_CD = A.PARENT_DEPT_CD
+        ),
+        Combined AS (
+        SELECT * FROM MatchedDept
+        UNION
+        SELECT * FROM Ancestors
+        )
+        SELECT
+        C.DEPT_SEQ       AS "deptSeq",
+        C.DEPT_CD        AS "deptCd",
+        C.DEPT_NM        AS "deptNm",
+        C.PARENT_DEPT_CD AS "parentDeptCd",
+        C.DEPT_LEVEL     AS "deptLevel",
+        C.SORT_NO        AS "sortNo",
+        C.LEADER_NM      AS "leaderNm",
+        C.USE_YN         AS "useYn",
+        C.REG_DT         AS "regDt",
+        C.UPD_DT         AS "updDt"
+        FROM Combined C
+        ORDER BY
+        C.DEPT_LEVEL ASC,
+        C.SORT_NO ASC,
+        C.DEPT_NM ASC
+        OPTION (MAXRECURSION 50)
+    </select>
+
+    <!-- 부서 등록 -->
+    <insert id="insertOrgDept" parameterType="java.util.HashMap">
+        INSERT INTO TB_ORG_DEPT (
+        DEPT_CD,
+        DEPT_NM,
+        PARENT_DEPT_CD,
+        DEPT_LEVEL,
+        SORT_NO,
+        LEADER_NM,
+        USE_YN,
+        REG_DT
+        ) VALUES (
+        #{deptCd},
+        #{deptNm},
+        NULLIF(#{parentDeptCd}, ''),
+        CASE
+        WHEN #{parentDeptCd} IS NULL OR #{parentDeptCd} = '' THEN 1
+        ELSE ISNULL((
+        SELECT P.DEPT_LEVEL + 1
+        FROM TB_ORG_DEPT P
+        WHERE P.DEPT_CD = #{parentDeptCd}
+        ), 1)
+        END,
+        ISNULL(#{sortNo}, 1),
+        NULLIF(#{leaderNm}, ''),
+        CASE WHEN #{useYn} = 'N' THEN 'N' ELSE 'Y' END,
+        GETDATE()
+        )
+    </insert>
+
+    <!-- 부서 수정 -->
+    <update id="updateOrgDept" parameterType="java.util.HashMap">
+        UPDATE TB_ORG_DEPT
+        SET
+        DEPT_CD        = #{deptCd},
+        DEPT_NM        = #{deptNm},
+        PARENT_DEPT_CD = NULLIF(#{parentDeptCd}, ''),
+        DEPT_LEVEL     = CASE
+        WHEN #{parentDeptCd} IS NULL OR #{parentDeptCd} = '' THEN 1
+        ELSE ISNULL((
+        SELECT P.DEPT_LEVEL + 1
+        FROM TB_ORG_DEPT P
+        WHERE P.DEPT_CD = #{parentDeptCd}
+        ), 1)
+        END,
+        SORT_NO        = ISNULL(#{sortNo}, 1),
+        LEADER_NM      = NULLIF(#{leaderNm}, ''),
+        USE_YN         = CASE WHEN #{useYn} = 'N' THEN 'N' ELSE 'Y' END,
+        UPD_DT         = GETDATE()
+        WHERE DEPT_SEQ = #{deptSeq}
+    </update>
+
+</mapper>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dsedu.mapper.MenuMapper">
+    <select id="selectMenusByRole" resultType="MenuVO">
+        SELECT M.MENU_ID, M.UP_MENU_ID, M.MENU_NM, M.MENU_URL, M.MENU_TYPE, M.SORT_ORDR
+          FROM TB_MENU M
+         INNER JOIN TB_ROLE_MENU RM ON M.MENU_ID = RM.MENU_ID
+         WHERE RM.ROLE_CD = #{roleCd}
+           AND RM.READ_YN = 'Y'
+           AND M.USE_YN = 'Y'
+         ORDER BY M.SORT_ORDR ASC
+    </select>
+
+    <select id="selectMenuWithAuth" resultType="MenuVO">
+        SELECT M.MENU_ID, M.UP_MENU_ID, M.MENU_NM, M.MENU_URL, M.MENU_TYPE, M.SORT_ORDR, M.USE_YN,
+               #{roleCd} AS ROLE_CD,
+               ISNULL(RM.READ_YN, 'N') AS READ_YN,
+               ISNULL(RM.WRITE_YN, 'N') AS WRITE_YN
+          FROM TB_MENU M
+          LEFT JOIN TB_ROLE_MENU RM ON M.MENU_ID = RM.MENU_ID AND RM.ROLE_CD = #{roleCd}
+         ORDER BY M.MENU_TYPE, M.SORT_ORDR
+    </select>
+
+    <update id="mergeMenu" parameterType="MenuVO">
+        MERGE INTO TB_MENU AS T
+        USING (SELECT #{menuId} AS MENU_ID) AS S
+           ON (T.MENU_ID = S.MENU_ID)
+        WHEN MATCHED THEN
+            UPDATE SET MENU_NM = #{menuNm}, MENU_URL = #{menuUrl}, MENU_TYPE = #{menuType},
+                       SORT_ORDR = #{sortOrdr}, USE_YN = #{useYn}
+        WHEN NOT MATCHED THEN
+            INSERT (MENU_ID, UP_MENU_ID, MENU_NM, MENU_URL, MENU_TYPE, SORT_ORDR, USE_YN)
+            VALUES (#{menuId}, #{upMenuId}, #{menuNm}, #{menuUrl}, #{menuType}, #{sortOrdr}, #{useYn});
+    </update>
+
+    <update id="mergeRoleMenu" parameterType="MenuVO">
+        MERGE INTO TB_ROLE_MENU AS T
+        USING (SELECT #{roleCd} AS ROLE_CD, #{menuId} AS MENU_ID) AS S
+           ON (T.ROLE_CD = S.ROLE_CD AND T.MENU_ID = S.MENU_ID)
+        WHEN MATCHED THEN
+            UPDATE SET READ_YN = #{readYn}, WRITE_YN = #{writeYn}
+        WHEN NOT MATCHED THEN
+            INSERT (ROLE_CD, MENU_ID, READ_YN, WRITE_YN)
+            VALUES (#{roleCd}, #{menuId}, #{readYn}, #{writeYn});
+    </update>
+
+    <!-- 1) 권한-메뉴 매핑 삭제 (roleCd가 있으면 해당 권한만, 없으면 해당 메뉴 전체 권한 삭제) -->
+    <delete id="deleteRoleMenuAuth" parameterType="map">
+        DELETE FROM TB_ROLE_MENU
+        WHERE MENU_ID = #{menuId, jdbcType=VARCHAR}
+        AND ROLE_CD = #{roleCd, jdbcType=VARCHAR}
+    </delete>
+
+    <delete id="deleteMenu" parameterType="map">
+        DELETE FROM TB_MENU
+        WHERE MENU_ID = #{menuId, jdbcType=VARCHAR}
+    </delete>
+
+
+</mapper>

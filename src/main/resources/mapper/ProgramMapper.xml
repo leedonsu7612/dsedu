@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.dsedu.mapper.ProgramMapper">
+
+    <sql id="programWhere">
+        <where>
+            <if test="progType != null and progType != ''">
+                AND P.PROG_TYPE = #{progType}
+            </if>
+            <if test="useYn != null and useYn != ''">
+                AND P.USE_YN = #{useYn}
+            </if>
+            <if test="startDt != null and startDt != ''">
+                AND (P.END_DT IS NULL OR P.END_DT = '' OR P.END_DT &gt;= #{startDt})
+            </if>
+            <if test="endDt != null and endDt != ''">
+                AND (P.START_DT IS NULL OR P.START_DT = '' OR P.START_DT &lt;= #{endDt})
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                P.PROG_CD LIKE '%' + #{keyword} + '%'
+                OR P.PROG_NM LIKE '%' + #{keyword} + '%'
+                OR P.INSTRUCTOR LIKE '%' + #{keyword} + '%'
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectProgramCount" parameterType="map" resultType="int">
+        SELECT COUNT(1)
+        FROM TB_PROGRAM P
+        <include refid="programWhere" />
+    </select>
+
+    <select id="selectProgramPaged" parameterType="map" resultType="map">
+        SELECT
+        P.PROG_SEQ                          AS progSeq,
+        P.PROG_CD                           AS progCd,
+        P.PROG_NM                           AS progNm,
+        P.PROG_TYPE                         AS progType,
+        P.START_DT                          AS startDt,
+        P.END_DT                            AS endDt,
+        P.INSTRUCTOR                        AS instructor,
+        P.MAX_CNT                           AS maxCnt,
+        P.PROG_DESC                         AS progDesc,
+        P.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), P.REG_DT, 120) AS regDt
+        FROM TB_PROGRAM P
+        <include refid="programWhere" />
+        ORDER BY P.PROG_SEQ DESC
+        OFFSET #{offset} ROWS FETCH NEXT #{limit} ROWS ONLY
+    </select>
+
+    <select id="selectProgramDetail" parameterType="long" resultType="map">
+        SELECT
+        P.PROG_SEQ                          AS progSeq,
+        P.PROG_CD                           AS progCd,
+        P.PROG_NM                           AS progNm,
+        P.PROG_TYPE                         AS progType,
+        P.START_DT                          AS startDt,
+        P.END_DT                            AS endDt,
+        P.INSTRUCTOR                        AS instructor,
+        P.MAX_CNT                           AS maxCnt,
+        P.PROG_DESC                         AS progDesc,
+        P.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), P.REG_DT, 120) AS regDt
+        FROM TB_PROGRAM P
+        WHERE P.PROG_SEQ = #{progSeq}
+    </select>
+
+    <insert id="insertProgram" parameterType="map">
+        INSERT INTO TB_PROGRAM (
+        PROG_CD, PROG_NM, PROG_TYPE, START_DT, END_DT,
+        INSTRUCTOR, MAX_CNT, PROG_DESC, USE_YN, REG_ID, REG_DT
+        ) VALUES (
+        #{progCd},
+        #{progNm},
+        #{progType},
+        #{startDt},
+        #{endDt},
+        #{instructor},
+        #{maxCnt},
+        #{progDesc},
+        #{useYn},
+        #{regId},
+        GETDATE()
+        )
+    </insert>
+
+    <update id="updateProgram" parameterType="map">
+        UPDATE TB_PROGRAM
+        SET PROG_CD    = #{progCd},
+        PROG_NM    = #{progNm},
+        PROG_TYPE  = #{progType},
+        START_DT   = #{startDt},
+        END_DT     = #{endDt},
+        INSTRUCTOR = #{instructor},
+        MAX_CNT    = #{maxCnt},
+        PROG_DESC  = #{progDesc},
+        USE_YN     = #{useYn},
+        UPD_ID     = #{updId},
+        UPD_DT     = GETDATE()
+        WHERE PROG_SEQ   = #{progSeq}
+    </update>
+
+    <delete id="deletePrograms" parameterType="list">
+        DELETE FROM TB_PROGRAM
+        WHERE PROG_SEQ IN
+        <foreach collection="progSeqList" item="seq" open="(" separator="," close=")">
+            #{seq}
+        </foreach>
+    </delete>
+
+    <select id="selectProgramAll" parameterType="map" resultType="map">
+        SELECT
+        P.PROG_SEQ                          AS progSeq,
+        P.PROG_CD                           AS progCd,
+        P.PROG_NM                           AS progNm,
+        P.PROG_TYPE                         AS progType,
+        P.START_DT                          AS startDt,
+        P.END_DT                            AS endDt,
+        P.INSTRUCTOR                        AS instructor,
+        P.MAX_CNT                           AS maxCnt,
+        P.PROG_DESC                         AS progDesc,
+        P.USE_YN                            AS useYn,
+        CONVERT(VARCHAR(19), P.REG_DT, 120) AS regDt
+        FROM TB_PROGRAM P
+        <include refid="programWhere" />
+        ORDER BY P.PROG_SEQ DESC
+    </select>
+
+    <select id="selectProgramByCd" parameterType="string" resultType="map">
+        SELECT
+        P.PROG_SEQ   AS progSeq,
+        P.PROG_CD    AS progCd,
+        P.PROG_NM    AS progNm,
+        P.PROG_TYPE  AS progType,
+        P.START_DT   AS startDt,
+        P.END_DT     AS endDt,
+        P.INSTRUCTOR AS instructor,
+        P.MAX_CNT    AS maxCnt,
+        P.PROG_DESC  AS progDesc,
+        P.USE_YN     AS useYn
+        FROM TB_PROGRAM P
+        WHERE P.PROG_CD = #{progCd}
+    </select>
+
+</mapper>

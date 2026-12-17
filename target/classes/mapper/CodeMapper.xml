@@ -24,4 +24,50 @@
             INSERT (GRP_CD, DTL_CD, DTL_NM, SORT_ORDR, USE_YN)
             VALUES (#{grpCd}, #{dtlCd}, #{dtlNm}, ISNULL(#{sortOrdr}, 1), ISNULL(#{useYn}, 'Y'));
     </update>
+
+    <update id="mergeCodeGroup" parameterType="map">
+        MERGE dbo.TB_CODE_GRP AS T
+        USING (
+        SELECT
+        #{grpCd} AS GRP_CD,
+        #{grpNm} AS GRP_NM,
+        #{useYn} AS USE_YN
+        ) AS S
+        ON (T.GRP_CD = S.GRP_CD)
+        WHEN MATCHED THEN
+        UPDATE SET
+        T.GRP_NM = S.GRP_NM,
+        T.USE_YN = S.USE_YN,
+        T.UPD_DT = GETDATE()
+        WHEN NOT MATCHED THEN
+        INSERT (
+        GRP_CD,
+        GRP_NM,
+        USE_YN,
+        REG_DT
+        )
+        VALUES (
+        S.GRP_CD,
+        S.GRP_NM,
+        S.USE_YN,
+        GETDATE()
+        );
+    </update>
+
+    <select id="countCodeDetailsByGrpCd" parameterType="string" resultType="int">
+        SELECT COUNT(1)
+        FROM dbo.TB_CODE_DTL
+        WHERE GRP_CD = #{grpCd}
+    </select>
+
+    <delete id="deleteCodeGroup" parameterType="string">
+        DELETE FROM dbo.TB_CODE_GRP
+        WHERE GRP_CD = #{grpCd}
+    </delete>
+
+    <delete id="deleteCodeDetail" parameterType="map">
+        DELETE FROM dbo.TB_CODE_DTL
+        WHERE GRP_CD = #{grpCd}
+        AND DTL_CD = #{dtlCd}
+    </delete>
 </mapper>

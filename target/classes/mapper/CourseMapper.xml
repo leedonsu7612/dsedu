@@ -113,7 +113,6 @@
         END
         ), 0) + 1 AS VARCHAR(10)
         ), 4) as ENROLL_SEQ
-
         from TB_CLASS_ENROLL),
         (select ISNULL(MAX(COURSE_SEQ), 0) + 1 from TB_CLASS_ENROLL),
         #{userId},

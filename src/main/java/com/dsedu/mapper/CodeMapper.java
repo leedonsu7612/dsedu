@@ -35,6 +35,15 @@ public interface CodeMapper {
 
     int mergeCodeDetail(CodeDtlVO dtlVO);
 
+    int mergeCodeGroup(Map<String, Object> param);
 
+
+    int mergeCodeDetail(Map<String, Object> param);
+
+    int countCodeDetailsByGrpCd(@Param("grpCd") String grpCd);
+
+    int deleteCodeGroup(@Param("grpCd") String grpCd);
+
+    int deleteCodeDetail(Map<String, Object> param);
 
 }

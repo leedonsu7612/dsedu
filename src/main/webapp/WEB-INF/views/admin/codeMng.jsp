@@ -109,6 +109,16 @@
             font-family: 'Malgun Gothic', sans-serif;
         }
         .toolbar button:hover { background: #1d4ed8; }
+        .toolbar button.btn-sub {
+            border-color: #475569;
+            background: #475569;
+        }
+        .toolbar button.btn-sub:hover { background: #334155; }
+        .toolbar button.btn-danger {
+            border-color: #dc2626;
+            background: #dc2626;
+        }
+        .toolbar button.btn-danger:hover { background: #b91c1c; }
     </style>
 </head>
 <body>
@@ -145,6 +155,11 @@
             <div class="panel">
                 <div class="toolbar">
                     <h3 style="margin:0;">코드 그룹 (마스터)</h3>
+                    <div>
+                        <button type="button" class="btn-sub" id="btnAddGrp">그룹 추가</button>
+                        <button type="button" id="btnSaveGrp">그룹 저장</button>
+                        <button type="button" class="btn-danger" id="btnDeleteGrp">그룹 삭제</button>
+                    </div>
                 </div>
                 <table id="grpGrid"></table>
                 <div id="grpPager"></div>
@@ -156,6 +171,7 @@
                     <div>
                         <button type="button" id="btnAddDtl">상세코드 추가</button>
                         <button type="button" id="btnSaveDtl">상세코드 저장</button>
+                        <button type="button" class="btn-danger" id="btnDeleteDtl">상세코드 삭제</button>
                     </div>
                 </div>
                 <table id="dtlGrid"></table>
@@ -168,23 +184,63 @@
 <script>
 $(function() {
     let currentGrpCd = "";
+    let editingGrpId = "";
+    let editingDtlId = "";
+    let isNewGrpRow = false;
+
+    function configureGrpEditable(allowGrpCdEdit, allowRowEdit) {
+        $("#grpGrid").jqGrid('setColProp', 'grpCd', { editable: allowGrpCdEdit });
+        $("#grpGrid").jqGrid('setColProp', 'grpNm', { editable: allowRowEdit });
+        $("#grpGrid").jqGrid('setColProp', 'useYn', { editable: allowRowEdit });
+    }
+
+    function cancelGrpEditing() {
+        if (editingGrpId) {
+            if (isNewGrpRow) {
+                $("#grpGrid").jqGrid('delRowData', editingGrpId);
+            } else {
+                $("#grpGrid").jqGrid('restoreRow', editingGrpId);
+            }
+        }
+        editingGrpId = "";
+        isNewGrpRow = false;
+        configureGrpEditable(false, false);
+    }
+
+    function startEditExistingGrp(grpCd) {
+        if (!grpCd) return;
+        if (editingGrpId && editingGrpId !== grpCd) {
+            cancelGrpEditing();
+        }
+        isNewGrpRow = false;
+        editingGrpId = grpCd;
+        configureGrpEditable(false, true);
+        $("#grpGrid").jqGrid('editRow', grpCd, true);
+    }
 
     $("#grpGrid").jqGrid({
         url: '/admin/api/code/groups',
         datatype: 'json',
         mtype: 'GET',
         colModel: [
-            { label: '그룹코드', name: 'grpCd', width: 110, key: true },
-            { label: '그룹명', name: 'grpNm', width: 160 },
-            { label: '사용', name: 'useYn', width: 60, align: 'center' }
+            { label: '그룹코드', name: 'grpCd', width: 110, key: true, editable: false },
+            { label: '그룹명', name: 'grpNm', width: 160, editable: false },
+            { label: '사용', name: 'useYn', width: 65, align: 'center', editable: false, edittype: 'select', editoptions: { value: 'Y:Y;N:N' } }
         ],
         pager: '#grpPager',
         rowNum: 15,
         height: 360,
         autowidth: true,
         onSelectRow: function(grpCd) {
+            if (isNewGrpRow && editingGrpId && editingGrpId !== grpCd) {
+                cancelGrpEditing();
+            }
             currentGrpCd = grpCd;
             $("#selectedGrpLabel").text("[" + grpCd + "]");
+
+            startEditExistingGrp(grpCd);
+
+            editingDtlId = "";
             $("#dtlGrid").jqGrid('setGridParam', {
                 url: '/admin/api/code/details',
                 postData: { grpCd: currentGrpCd },
@@ -192,10 +248,153 @@ $(function() {
             }).trigger("reloadGrid");
         },
         loadComplete: function(data) {
-            if (data && data.length > 0 && !currentGrpCd) {
-                $("#grpGrid").jqGrid('setSelection', data[0].grpCd, true);
+            configureGrpEditable(false, false);
+            editingGrpId = "";
+            isNewGrpRow = false;
+
+            if (data && data.length > 0) {
+                const existsCurrent = currentGrpCd && data.some(function(row) {
+                    return String(row.grpCd) === String(currentGrpCd);
+                });
+                const targetId = existsCurrent ? currentGrpCd : data[0].grpCd;
+
+                currentGrpCd = targetId;
+                $("#selectedGrpLabel").text("[" + targetId + "]");
+                $("#grpGrid").jqGrid('setSelection', targetId, false);
+                editingDtlId = "";
+                $("#dtlGrid").jqGrid('setGridParam', {
+                    url: '/admin/api/code/details',
+                    postData: { grpCd: currentGrpCd },
+                    datatype: 'json'
+                }).trigger("reloadGrid");
+            } else {
+                currentGrpCd = "";
+                editingDtlId = "";
+                $("#selectedGrpLabel").text("");
+                $("#dtlGrid").jqGrid('setGridParam', {
+                    postData: { grpCd: "" },
+                    datatype: 'local'
+                }).jqGrid('clearGridData').trigger("reloadGrid");
             }
         }
+    });
+
+    $("#btnAddGrp").click(function() {
+        cancelGrpEditing();
+
+        const newGrpCd = "GRP_" + Math.floor(10 + Math.random() * 89);
+        isNewGrpRow = true;
+        editingGrpId = newGrpCd;
+
+        configureGrpEditable(true, true);
+        $("#grpGrid").jqGrid('addRowData', newGrpCd, {
+            grpCd: newGrpCd,
+            grpNm: '',
+            useYn: 'Y'
+        }, 'first');
+        $("#grpGrid").jqGrid('setSelection', newGrpCd, false);
+        $("#grpGrid").jqGrid('editRow', newGrpCd, true);
+    });
+
+    $("#btnSaveGrp").click(function() {
+        const selId = $("#grpGrid").jqGrid('getGridParam', 'selrow');
+        const targetId = selId || editingGrpId;
+        if (!targetId) {
+            return alert("추가하거나 수정할 코드 그룹 행을 선택하세요.");
+        }
+
+        $("#grpGrid").jqGrid('saveRow', targetId, { url: 'clientArray' });
+        const rowData = $("#grpGrid").jqGrid('getRowData', targetId);
+        rowData.grpCd = $.trim(isNewGrpRow ? rowData.grpCd : (rowData.grpCd || targetId));
+        rowData.grpNm = $.trim(rowData.grpNm);
+        rowData.useYn = rowData.useYn || 'Y';
+        rowData.isNew = isNewGrpRow;
+
+        if (!rowData.grpCd) {
+            $("#grpGrid").jqGrid('editRow', targetId, true);
+            return alert("그룹코드를 입력하세요.");
+        }
+        if (!rowData.grpNm) {
+            $("#grpGrid").jqGrid('editRow', targetId, true);
+            return alert("그룹명을 입력하세요.");
+        }
+
+        $.ajax({
+            url: '/admin/api/code/groups/save',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify(rowData),
+            success: function() {
+                alert(isNewGrpRow ? "새 코드 그룹이 등록되었습니다." : "코드 그룹이 수정되었습니다.");
+                currentGrpCd = rowData.grpCd;
+                editingGrpId = "";
+                isNewGrpRow = false;
+                configureGrpEditable(false, false);
+                $("#selectedGrpLabel").text("[" + currentGrpCd + "]");
+                $("#grpGrid").trigger("reloadGrid");
+            },
+            error: function(xhr) {
+                $("#grpGrid").jqGrid('editRow', targetId, true);
+                const msg = (xhr.responseJSON && xhr.responseJSON.message)
+                    ? xhr.responseJSON.message
+                    : "코드 그룹 저장 중 오류가 발생했습니다.";
+                alert(msg);
+            }
+        });
+    });
+
+    $("#btnDeleteGrp").click(function() {
+        const selId = $("#grpGrid").jqGrid('getGridParam', 'selrow');
+        const targetId = selId || editingGrpId || currentGrpCd;
+        if (!targetId) {
+            return alert("삭제할 코드 그룹을 선택하세요.");
+        }
+
+        if (isNewGrpRow && targetId === editingGrpId) {
+            $("#grpGrid").jqGrid('delRowData', targetId);
+            editingGrpId = "";
+            isNewGrpRow = false;
+            configureGrpEditable(false, false);
+            return;
+        }
+
+        const rowData = $("#grpGrid").jqGrid('getRowData', targetId);
+        const grpCd = $.trim((rowData && rowData.grpCd) ? rowData.grpCd : targetId);
+        if (!grpCd) {
+            return alert("삭제할 그룹코드가 없습니다.");
+        }
+
+        if (!confirm("[" + grpCd + "] 코드 그룹을 삭제하시겠습니까?")) {
+            return;
+        }
+
+        $.ajax({
+            url: '/admin/api/code/groups/delete',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ grpCd: grpCd }),
+            success: function(res) {
+                alert((res && res.message) ? res.message : "코드 그룹이 삭제되었습니다.");
+                if (currentGrpCd === grpCd) {
+                    currentGrpCd = "";
+                    $("#selectedGrpLabel").text("");
+                }
+                editingGrpId = "";
+                isNewGrpRow = false;
+                configureGrpEditable(false, false);
+
+                $("#grpGrid").jqGrid('setGridParam', {
+                    datatype: 'json',
+                    page: 1
+                }).trigger("reloadGrid");
+            },
+            error: function(xhr) {
+                const msg = (xhr.responseJSON && xhr.responseJSON.message)
+                    ? xhr.responseJSON.message
+                    : "코드 그룹 삭제 중 오류가 발생했습니다.";
+                alert(msg);
+            }
+        });
     });
 
     $("#dtlGrid").jqGrid({
@@ -212,34 +411,143 @@ $(function() {
         height: 360,
         autowidth: true,
         onSelectRow: function(id) {
+            if (editingDtlId && editingDtlId !== id) {
+                $("#dtlGrid").jqGrid('restoreRow', editingDtlId);
+            }
+            editingDtlId = id;
             $("#dtlGrid").jqGrid('editRow', id, true);
         }
     });
 
     $("#btnAddDtl").click(function() {
         if (!currentGrpCd) return alert("먼저 좌측에서 코드 그룹을 선택하세요.");
+
+        if (editingDtlId) {
+            $("#dtlGrid").jqGrid('restoreRow', editingDtlId);
+        }
+
         const newCode = "NEW_" + Math.floor(10 + Math.random() * 89);
+        editingDtlId = newCode;
+
         $("#dtlGrid").jqGrid('addRowData', newCode, {
             grpCd: currentGrpCd, dtlCd: newCode, dtlNm: '', sortOrdr: 1, useYn: 'Y'
-        });
+        }, 'first');
+        $("#dtlGrid").jqGrid('setSelection', newCode, false);
         $("#dtlGrid").jqGrid('editRow', newCode, true);
     });
 
     $("#btnSaveDtl").click(function() {
+        if (!currentGrpCd) {
+            return alert("먼저 좌측에서 코드 그룹을 선택하세요.");
+        }
+
         const selId = $("#dtlGrid").jqGrid('getGridParam', 'selrow');
-        if (!selId) return alert("저장할 상세코드 행을 선택하세요.");
-        $("#dtlGrid").jqGrid('saveRow', selId, { url: 'clientArray' });
-        const rowData = $("#dtlGrid").jqGrid('getRowData', selId);
-        rowData.grpCd = currentGrpCd;
+        const activeRowId = $("#dtlGrid").find("tr:has(input, select)").first().attr("id");
+        const targetId = selId || editingDtlId || activeRowId;
+
+        if (!targetId) {
+            return alert("저장할 상세코드 행을 선택하세요.");
+        }
+
+        // 편집 중인 input / select 값을 직접 우선 추출
+        const $tr = $("#dtlGrid").find("tr#" + $.jgrid.jqID(targetId));
+        const inputDtlCd = $tr.find("input[name='dtlCd']").val();
+        const inputDtlNm = $tr.find("input[name='dtlNm']").val();
+        const inputSortOrdr = $tr.find("input[name='sortOrdr']").val();
+        const inputUseYn = $tr.find("select[name='useYn']").val();
+
+        $("#dtlGrid").jqGrid('saveRow', targetId, { url: 'clientArray' });
+
+        // saveRow 이후 key 값이 바뀌었을 수 있으므로 selId 또는 새 키로 행 조회
+        const updatedSelId = $("#dtlGrid").jqGrid('getGridParam', 'selrow') || inputDtlCd || targetId;
+        const rowData = $("#dtlGrid").jqGrid('getRowData', updatedSelId) || {};
+
+        const dtlCd = $.trim(inputDtlCd !== undefined ? inputDtlCd : (rowData.dtlCd || targetId));
+        const dtlNm = $.trim(inputDtlNm !== undefined ? inputDtlNm : (rowData.dtlNm || ""));
+        const sortOrdrRaw = inputSortOrdr !== undefined ? inputSortOrdr : (rowData.sortOrdr || "1");
+        const useYn = $.trim(inputUseYn !== undefined ? inputUseYn : (rowData.useYn || "Y"));
+
+        if (!dtlCd) {
+            editingDtlId = updatedSelId;
+            $("#dtlGrid").jqGrid('editRow', updatedSelId, true);
+            return alert("상세코드를 입력하세요.");
+        }
+        if (!dtlNm) {
+            editingDtlId = updatedSelId;
+            $("#dtlGrid").jqGrid('editRow', updatedSelId, true);
+            return alert("상세코드명을 입력하세요.");
+        }
+
+        const payload = {
+            grpCd: $.trim(currentGrpCd),
+            dtlCd: dtlCd,
+            dtlNm: dtlNm,
+            sortOrdr: Number(sortOrdrRaw) || 1,
+            useYn: useYn || "Y"
+        };
 
         $.ajax({
             url: '/admin/api/code/details/save',
             type: 'POST',
             contentType: 'application/json',
-            data: JSON.stringify(rowData),
-            success: function() {
-                alert("공통코드가 저장되었습니다.");
+            data: JSON.stringify(payload),
+            success: function(res) {
+                if (res && res.success === false) {
+                    return alert(res.message || "상세코드 저장에 실패했습니다.");
+                }
+                editingDtlId = "";
+                alert((res && res.message) ? res.message : "상세코드가 저장되었습니다.");
+                $("#dtlGrid").jqGrid('setGridParam', {
+                    url: '/admin/api/code/details',
+                    postData: { grpCd: currentGrpCd },
+                    datatype: 'json'
+                }).trigger("reloadGrid");
+            },
+            error: function(xhr) {
+                editingDtlId = updatedSelId;
+                $("#dtlGrid").jqGrid('editRow', updatedSelId, true);
+                const msg = (xhr.responseJSON && xhr.responseJSON.message)
+                    ? xhr.responseJSON.message
+                    : "상세코드 저장 중 오류가 발생했습니다. (HTTP " + xhr.status + ")";
+                alert(msg);
+            }
+        });
+    });
+
+    $("#btnDeleteDtl").click(function() {
+        const selId = $("#dtlGrid").jqGrid('getGridParam', 'selrow') || editingDtlId;
+        if (!selId) {
+            return alert("삭제할 상세코드 행을 선택하세요.");
+        }
+
+        $("#dtlGrid").jqGrid('restoreRow', selId);
+        const rowData = $("#dtlGrid").jqGrid('getRowData', selId);
+        const grpCd = $.trim((rowData && rowData.grpCd) ? rowData.grpCd : currentGrpCd);
+        const dtlCd = $.trim((rowData && rowData.dtlCd) ? rowData.dtlCd : selId);
+
+        if (!grpCd || !dtlCd) {
+            return alert("삭제할 상세코드 정보가 없습니다.");
+        }
+
+        if (!confirm("[" + grpCd + " / " + dtlCd + "] 상세코드를 삭제하시겠습니까?")) {
+            return;
+        }
+
+        $.ajax({
+            url: '/admin/api/code/details/delete',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ grpCd: grpCd, dtlCd: dtlCd }),
+            success: function(res) {
+                editingDtlId = "";
+                alert((res && res.message) ? res.message : "상세코드가 삭제되었습니다.");
                 $("#dtlGrid").trigger("reloadGrid");
+            },
+            error: function(xhr) {
+                const msg = (xhr.responseJSON && xhr.responseJSON.message)
+                    ? xhr.responseJSON.message
+                    : "상세코드 삭제 중 오류가 발생했습니다.";
+                alert(msg);
             }
         });
     });

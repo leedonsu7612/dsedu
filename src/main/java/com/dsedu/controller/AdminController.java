@@ -27,20 +27,16 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AdminController {
 
-    // AdminController 내 주입 추가:
-     private final UserMapper userMapper;
-     private final Aes256Util aes256Util;
+    private final UserMapper userMapper;
+    private final Aes256Util aes256Util;
 
     private final MenuMapper menuMapper;
     private final CodeMapper codeMapper;
     private final CourseMapper courseMapper;
 
     private final InstructorService instructorService;
-
     private final MenuAdminService menuAdminService;
-
     private final AccessLogService accessLogService;
-
     private final AccessLogMapper accessLogMapper;
 
     @GetMapping("/dashboard")
@@ -49,7 +45,7 @@ public class AdminController {
     }
 
     @GetMapping("/main")
-    public String adminMain(HttpSession session, Model model) {
+    public String adminMain(HttpSession session) {
         Object loginUser = session.getAttribute("LOGIN_USER");
         if (loginUser == null) {
             return "redirect:/auth/login";
@@ -57,13 +53,12 @@ public class AdminController {
         return "admin/main";
     }
 
-
     @GetMapping("/api/stats")
     @ResponseBody
     public Map<String, Object> getDashboardStats() {
         return Map.of(
-            "categoryStats", courseMapper.selectCategoryEnrollStats(),
-            "monthlyStats", courseMapper.selectMonthlyCompStats()
+                "categoryStats", courseMapper.selectCategoryEnrollStats(),
+                "monthlyStats", courseMapper.selectMonthlyCompStats()
         );
     }
 
@@ -99,18 +94,6 @@ public class AdminController {
         return codeMapper.selectCodeGroups();
     }
 
-    @GetMapping("/api/code/details")
-    @ResponseBody
-    public List<CodeDtlVO> getCodeDetails(@RequestParam String grpCd) {
-        return codeMapper.selectCodeDetails(grpCd);
-    }
-
-    @PostMapping("/api/code/details/save")
-    @ResponseBody
-    public Map<String, Object> saveCodeDetail(@RequestBody CodeDtlVO dtlVO) {
-        codeMapper.mergeCodeDetail(dtlVO);
-        return Map.of("success", true);
-    }
 
     /** 관리자/회원 관리 화면 */
     @GetMapping("/userMng")
@@ -179,6 +162,7 @@ public class AdminController {
         userMapper.deleteUser(userId);
         return Map.of("success", true, "message", "삭제되었습니다.");
     }
+
     /** 회원가입 화면 이동 */
     @GetMapping("/register")
     public String registerPage() {
@@ -275,10 +259,6 @@ public class AdminController {
         return "redirect:/admin/instructors";
     }
 
-    /**
-     * 세션에 저장된 사용자 객체(Map 또는 VO/DTO/Entity)에서 지정한 필드 값을 문자열로 추출합니다.
-     * 값이 없거나 접근할 수 없는 경우 빈 문자열("")을 반환합니다.
-     */
     private String extractField(Object loginUser, String fieldName) {
         if (loginUser == null || fieldName == null || fieldName.isBlank()) {
             return "";
@@ -293,7 +273,6 @@ public class AdminController {
 
         String capitalized = Character.toUpperCase(targetField.charAt(0)) + targetField.substring(1);
 
-        // 1. 표준 getter (예: getUserId) 시도
         try {
             var getter = loginUser.getClass().getMethod("get" + capitalized);
             Object val = getter.invoke(loginUser);
@@ -303,7 +282,6 @@ public class AdminController {
         } catch (ReflectiveOperationException ignored) {
         }
 
-        // 2. boolean/Boolean isXxx getter 시도
         try {
             var isGetter = loginUser.getClass().getMethod("is" + capitalized);
             Object val = isGetter.invoke(loginUser);
@@ -313,7 +291,6 @@ public class AdminController {
         } catch (ReflectiveOperationException ignored) {
         }
 
-        // 3. getter가 없는 필드 직접 접근 시도
         try {
             var field = loginUser.getClass().getDeclaredField(targetField);
             field.setAccessible(true);
@@ -385,8 +362,6 @@ public class AdminController {
                 ? String.valueOf(payload.get("roleCd")).trim()
                 : "";
 
-
-
         if (menuId.isEmpty()) {
             result.put("success", false);
             result.put("message", "삭제할 메뉴ID가 없습니다.");
@@ -398,12 +373,8 @@ public class AdminController {
             param.put("menuId", menuId);
             param.put("roleCd", roleCd);
 
-            // 1. 역할별 메뉴 권한 삭제 (roleCd가 있을 때만 해당 역할 조건으로 삭제하려면 XML 또는 조건 분기 확인)
             menuMapper.deleteRoleMenuAuth(param);
-
-            // 2. 메뉴 마스터 삭제
             int deletedCount = menuMapper.deleteMenu(param);
-
 
             if (deletedCount > 0) {
                 result.put("success", true);
@@ -413,13 +384,13 @@ public class AdminController {
                 result.put("message", "삭제할 메뉴 데이터를 찾지 못했습니다.");
             }
         } catch (Exception e) {
-
             result.put("success", false);
             result.put("message", "메뉴 삭제 중 오류가 발생했습니다.");
         }
 
         return result;
     }
+
     @GetMapping("/accessLog")
     public String accessLogPage() {
         return "admin/logHist";
@@ -464,7 +435,6 @@ public class AdminController {
         try {
             Map<String, Object> param = (reqBody != null) ? new HashMap<>(reqBody) : new HashMap<>();
 
-            // JSP 키(startDt, endDt, reqUrl, ipAddr)와 컨트롤러/매퍼 키 호환 처리
             if (!hasText(param.get("startDate")) && hasText(param.get("startDt"))) {
                 param.put("startDate", param.get("startDt").toString().trim());
             }
@@ -478,7 +448,6 @@ public class AdminController {
                 param.put("ipAddr", param.get("ipAddr").toString().trim());
             }
 
-            // 1. 접속로그이력 조회 쿼리 실행 전에 먼저 저장
             Object loginUser = session.getAttribute("LOGIN_USER");
             Map<String, Object> accessLogParam = new HashMap<>();
             accessLogParam.put("userId", extractField(loginUser, "userId"));
@@ -492,7 +461,6 @@ public class AdminController {
             accessLogParam.put("errorYn", "N");
             accessLogService.saveAccessLog(accessLogParam);
 
-            // 2. 이후 목록 조회
             int page = parseIntOrDefault(param.get("page"), 1);
             int rows = parseIntOrDefault(param.get("rows"), 20);
             if (page < 1) page = 1;
@@ -532,9 +500,4 @@ public class AdminController {
         }
         return result;
     }
-
-
-
-
-
 }

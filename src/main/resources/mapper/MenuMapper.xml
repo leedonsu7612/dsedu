@@ -8,7 +8,7 @@
          WHERE RM.ROLE_CD = #{roleCd}
            AND RM.READ_YN = 'Y'
            AND M.USE_YN = 'Y'
-         ORDER BY M.SORT_ORDR ASC
+         ORDER BY M.SORT_ORDR DESC
     </select>
 
     <select id="selectMenuWithAuth" resultType="MenuVO">
